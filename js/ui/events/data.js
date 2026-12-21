@@ -1,0 +1,84 @@
+import { MAX_IMPORT_BYTES } from "../../constants/limits.js";
+import { $ } from "../utils/dom.js";
+import { setTheme } from "../components/theme.js";
+import { notify } from "../components/notify.js";
+import { changed } from "../state/store.js";
+import { state } from "../state/state.js";
+import { STORAGE_KEY } from "../../constants/storage.js";
+import * as M from "../../domain/index.js";
+/* Tema, exportación, importación, ejemplo y reinicio. */
+export function bindDataActions() {
+  $("theme").onclick = () =>
+    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+  $("export").onclick = () => {
+    const blob = new Blob([JSON.stringify(state.trip, null, 2)], { type: "application/json" }),
+      url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download =
+      "viaje-" +
+      (state.trip.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "plan") +
+      "-" +
+      new Date().toISOString().slice(0, 19).replace(/:/g, "-") +
+      ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify("Viaje exportado.");
+  };
+  $("import").onclick = () => $("import-file").click();
+  $("import-file").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_IMPORT_BYTES) throw Error("El archivo supera 15 MB.");
+      const next = M.importTrip(JSON.parse(await file.text()));
+      if (confirm("¿Sustituir el viaje actual por el archivo importado?")) {
+        state.trip = next;
+        state.view = "plan";
+        changed("Viaje importado.");
+      }
+    } catch (err) {
+      notify("No se pudo importar: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  };
+  $("demo").onclick = () => {
+    if (
+      confirm(
+        "¿Sustituir el viaje actual por el ejemplo ficticio? Exporta antes si quieres conservarlo.",
+      )
+    ) {
+      state.trip = M.graphDemoTrip();
+      state.view = "plan";
+      changed("Ejemplo cargado.");
+    }
+  };
+  $("reset").onclick = () => {
+    if (
+      !confirm(
+        "¿Borrar todos los datos locales de este planificador, incluidas preferencias y copias de recuperación? Exporta antes si quieres conservar el viaje.",
+      )
+    )
+      return;
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key === STORAGE_KEY || key?.startsWith(STORAGE_KEY + "-")) keys.push(key);
+      }
+      keys.forEach((key) => localStorage.removeItem(key));
+      state.unreadableBackup = null;
+      state.previousVersionBackup = null;
+      setTheme("light");
+      state.trip = M.newTrip();
+      state.view = "plan";
+      changed("Datos locales borrados. Configura un nuevo viaje.");
+    } catch {
+      notify("No se pudieron borrar los datos locales. Revisa los permisos del navegador.");
+    }
+  };
+}

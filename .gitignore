@@ -1,0 +1,111 @@
+# ============================================================
+# Sistema operativo
+# ============================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Desktop.ini
+.Spotlight-V100
+.Trashes
+
+# ============================================================
+# Entornos de desarrollo e IDE
+# ============================================================
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.history/
+*.code-workspace
+*.swp
+*.swo
+*~
+
+# ============================================================
+# Dependencias y cachés
+# ============================================================
+
+node_modules/
+.npm/
+.cache/
+.npm-cache/
+
+# ============================================================
+# Compilación y distribución
+# ============================================================
+
+dist/
+build/
+out/
+_site/
+.tmp/
+temp/
+tmp/
+
+# ============================================================
+# Pruebas y cobertura
+# ============================================================
+
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# ============================================================
+# Logs
+# ============================================================
+
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================
+# Variables de entorno y datos sensibles
+# ============================================================
+
+.env
+.env.*
+!.env.example
+!.env.template
+
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ============================================================
+# Datos privados y exportaciones del planificador
+# ============================================================
+
+viaje-*.json
+exports/
+local-data/
+private/
+
+# ============================================================
+# Archivos comprimidos y copias temporales
+# ============================================================
+
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.bak
+*.backup
+*.tmp
+*.old
+
+# ============================================================
+# Herramientas de desarrollo con IA (configuración local)
+# ============================================================
+
+.claude/settings.local.json
+.codex/

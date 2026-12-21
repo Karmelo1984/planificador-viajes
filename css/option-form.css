@@ -1,0 +1,37 @@
+/* Formulario integrado de opciones de transporte. */
+dialog.wide-dialog {
+  width: min(920px, calc(100% - 24px));
+}
+
+.wide-dialog .dialog-body > fieldset {
+  display: grid;
+  gap: 12px;
+}
+
+.draft-add {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.baggage-lines {
+  margin-top: 5px;
+}
+
+.station-route {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.offer-link {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 650;
+  margin-top: 3px;
+}
+
+@media (width <= 680px) {
+  .wide-dialog .dialog-body {
+    padding: 10px;
+  }
+}

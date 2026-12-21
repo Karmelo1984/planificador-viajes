@@ -1,0 +1,110 @@
+dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 26px);
+  padding: 0;
+  box-shadow: 0 16px 70px #0004;
+}
+
+dialog::backdrop {
+  background: #15232b77;
+  backdrop-filter: blur(2px);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 30px);
+}
+
+.dialog-header {
+  padding: 18px 21px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog-body {
+  padding: 18px 21px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 21px;
+  border-top: 1px solid var(--border);
+}
+
+#form-error {
+  margin: 0 21px 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.field small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+  margin: 0;
+}
+
+legend {
+  font-weight: 650;
+  font-size: 13px;
+  padding: 0 6px;
+}
+
+@media (width <= 680px) {
+  .dialog-header,
+  .dialog-body,
+  .dialog-footer {
+    padding: 13px;
+  }
+
+  .form-grid {
+    gap: 9px;
+  }
+}
+
+@media (width <= 390px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,214 @@
+/** Vista de comparación de viajes. */
+import * as M from "../../domain/index.js";
+import { $ } from "../utils/dom.js";
+import { state } from "../state/state.js";
+import { count, date, duration, esc, money, place, time } from "../utils/format.js";
+import { costs, empty, offerLink, pill, status, summaryCard } from "../components/html.js";
+
+const routeText = (r) =>
+  r.choices
+    .map((c) => c.stage.origin)
+    .concat(r.choices.at(-1).stage.destination)
+    .join(" → ");
+
+function discardSummary({ rejected, discarded = {} }) {
+  const detail = Object.entries(discarded).map(([k, n]) => n + " " + M.DISCARD_REASONS[k]);
+  return rejected + " descartadas" + (detail.length ? ": " + detail.join(", ") : "");
+}
+
+const TRANSFER_NOTES = {
+  same: "",
+  unknown: " · estación por verificar",
+  transfer: " · cambio de estación",
+};
+
+function filteredResults() {
+  return M.rank(
+    state.comparison.results.filter(
+      (r) =>
+        (!$("filter-bag").checked || (!r.insufficient && !r.unknown)) &&
+        (!$("filter-time").checked || !r.uncertain),
+    ),
+    state.trip.sort,
+  );
+}
+
+export function renderComparison() {
+  $("sort").value = state.trip.sort;
+  const results = filteredResults(),
+    complete = results.filter((r) => r.total !== null),
+    durations = results.filter((r) => r.duration !== null),
+    min = complete.length ? Math.min(...complete.map((r) => r.total)) : null,
+    fast = durations.length ? Math.min(...durations.map((r) => r.duration)) : null;
+  $("summary").innerHTML =
+    summaryCard(
+      "Combinaciones sin conflicto conocido",
+      results.length.toLocaleString("es-ES"),
+      discardSummary(state.comparison),
+    ) +
+    summaryCard(
+      "Menor coste completo registrado",
+      min === null ? "—" : money(min),
+      min === null
+        ? "Sin presupuestos completos"
+        : money(min / state.trip.travelers) + " / persona de media",
+    ) +
+    summaryCard(
+      "Menor tiempo en trayectos",
+      fast === null ? "—" : duration(fast),
+      "Incluye los transbordos",
+    ) +
+    summaryCard(
+      "Con equipaje suficiente",
+      String(results.filter((r) => !r.insufficient && !r.unknown).length),
+      "En todos los trayectos",
+    );
+  if (!results.length) {
+    $("comparison").innerHTML = empty(
+      "Sin combinaciones",
+      state.comparison.reason || "No hay viajes que cumplan los filtros seleccionados.",
+    );
+    $("combination-detail").hidden = true;
+    return;
+  }
+  const pageSize = 15,
+    pages = Math.ceil(results.length / pageSize);
+  state.page = Math.min(state.page, pages - 1);
+  if (!results.some((r) => r.id === state.selectedCombination))
+    state.selectedCombination = results[0].id;
+  let html =
+    '<div class="table-scroll"><table><thead><tr><th>Combinación</th><th>Fechas</th><th>Trayectos / duración</th><th>Equipaje</th><th>Coste total</th></tr></thead><tbody>';
+  for (const r of results.slice(state.page * pageSize, (state.page + 1) * pageSize)) {
+    html +=
+      '<tr data-combo="' +
+      esc(r.id) +
+      '" class="' +
+      (r.id === state.selectedCombination ? "selected" : "") +
+      '"><td><button class="text-button combo-name" data-action="show-combo" data-combo="' +
+      esc(r.id) +
+      '">' +
+      esc(r.choices.map((c) => c.option.name).join(" / ")) +
+      '</button><div class="subtle">' +
+      esc(routeText(r)) +
+      '</div><div class="subtle">' +
+      (r.uncertain ? "Horarios sin comprobar" : "Horarios coherentes") +
+      (r.nights !== null ? " · " + count(r.nights, "noche", "noches") + " de calendario" : "") +
+      "</div></td><td>" +
+      esc(date(r.depart)) +
+      '<br><span class="muted">' +
+      esc(date(r.arrive)) +
+      "</span></td><td>" +
+      esc(duration(r.duration)) +
+      '<div class="subtle">' +
+      count(r.choices.length, "reserva", "reservas") +
+      " · " +
+      count(r.segments - r.legs.length + r.layoverCount, "transbordo", "transbordos") +
+      "</div></td><td>" +
+      status(r) +
+      '</td><td><span class="price">' +
+      esc(costs(r)) +
+      '</span><div class="subtle">' +
+      (r.total === null
+        ? "Precio incompleto"
+        : esc(money(r.total / state.trip.travelers)) + " / persona de media") +
+      "</div></td></tr>";
+  }
+  html +=
+    '</tbody></table></div><div class="pagination"><span class="subtle">' +
+    (state.page * pageSize + 1) +
+    "–" +
+    Math.min((state.page + 1) * pageSize, results.length) +
+    " de " +
+    results.length +
+    " · " +
+    state.comparison.potential +
+    ' combinaciones posibles</span><div class="actions"><button class="button secondary compact-button" data-action="prev-page" ' +
+    (state.page === 0 ? "disabled" : "") +
+    '>Anterior</button><button class="button secondary compact-button" data-action="next-page" ' +
+    (state.page === pages - 1 ? "disabled" : "") +
+    ">Siguiente</button></div></div>";
+  $("comparison").innerHTML = html;
+  showDetail(results.find((r) => r.id === state.selectedCombination));
+}
+
+function showDetail(r) {
+  const el = $("combination-detail");
+  if (!r) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.innerHTML =
+    '<div class="panel-header"><div><h2>Detalle del viaje seleccionado</h2><p>' +
+    esc(routeText(r)) +
+    '</p></div><div class="option-price"><strong>' +
+    esc(costs(r)) +
+    '</strong><div class="small muted">Hoteles: ' +
+    esc(money(r.hotelTotal)) +
+    " · Equipaje: " +
+    esc(money(r.baggageCost)) +
+    '</div></div></div><div class="detail-grid">' +
+    r.choices
+      .map((c, i) => {
+        const s = c.stage;
+        return (
+          '<div class="detail-stage"><div class="subtle">' +
+          esc(s.origin) +
+          " → " +
+          esc(s.destination) +
+          "</div><h3>" +
+          esc(c.option.name) +
+          '</h3><div class="price">' +
+          esc(costs(c)) +
+          '</div><div class="subtle">' +
+          esc(time(c.first.depart)) +
+          " — " +
+          esc(time(c.last.arrive)) +
+          "</div>" +
+          offerLink(c.option.url, "Oferta conjunta") +
+          "<ul>" +
+          c.option.segments
+            .map(
+              (t) =>
+                "<li>" +
+                esc(M.MODES[t.mode]) +
+                " · " +
+                esc(place(t.origin, t.originStation)) +
+                " → " +
+                esc(place(t.destination, t.destinationStation)) +
+                (M.layovers(t).length ? " (vía " + esc(M.layovers(t).join(", ")) + ")" : "") +
+                " · " +
+                esc(money(M.segmentCost(t, state.trip.travelers, state.trip.currency).total)) +
+                (t.url ? " · " + offerLink(t.url, "Oferta") : "") +
+                "</li>",
+            )
+            .join("") +
+          M.allHotels(c.option)
+            .map(
+              (h) =>
+                "<li>Hotel · " +
+                esc(h.name) +
+                " · " +
+                esc(money(M.hotelCost(h, state.trip.currency))) +
+                (h.url ? " · " + offerLink(h.url, "Oferta") : "") +
+                "</li>",
+            )
+            .join("") +
+          "</ul>" +
+          (r.transfers[i]
+            ? pill(
+                r.transfers[i].mandatory
+                  ? r.transfers[i].nights === null
+                    ? "Estancia sin determinar"
+                    : count(r.transfers[i].nights, "noche", "noches") + " en " + s.destination
+                  : "Conexión: " +
+                      duration(r.transfers[i].wait) +
+                      TRANSFER_NOTES[r.transfers[i].station],
+              )
+            : "") +
+          "</div>"
+        );
+      })
+      .join("") +
+    "</div>";
+}

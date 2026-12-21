@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Compara viajes multidestino, trayectos, transbordos, equipaje y costes."
+    />
+    <title>Planificador de viajes</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/options.css" />
+    <link rel="stylesheet" href="css/comparison.css" />
+    <link rel="stylesheet" href="css/dialog.css" />
+    <link rel="stylesheet" href="css/option-form.css" />
+    <link rel="stylesheet" href="css/coverage.css" />
+    <link rel="stylesheet" href="css/option-dialog.css" />
+    <link rel="stylesheet" href="css/calendar.css" />
+    <link rel="stylesheet" href="css/baggage.css" />
+    <link rel="stylesheet" href="css/prices.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#" aria-label="Planificador de viajes"
+          ><span class="brand-symbol" aria-hidden="true">↗</span
+          ><span>Planificador <span class="brand-light">de viajes</span></span></a
+        >
+        <div class="header-actions">
+          <button
+            id="theme"
+            type="button"
+            class="button secondary icon-button theme-toggle"
+            title="Activar modo oscuro"
+            aria-label="Modo oscuro"
+            aria-pressed="false"
+          >
+            ☾
+          </button>
+          <button
+            id="import"
+            class="button secondary"
+            title="Importar viaje desde JSON"
+            aria-label="Importar JSON"
+          >
+            Importar
+          </button>
+          <button
+            id="export"
+            class="button secondary"
+            title="Exportar copia JSON"
+            aria-label="Exportar JSON"
+          >
+            Exportar
+          </button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden />
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="trip-heading">
+        <div class="trip-copy">
+          <h1 id="trip-name"></h1>
+          <p id="trip-description" class="muted"></p>
+          <div id="trip-meta" class="meta-group"></div>
+        </div>
+        <div class="heading-actions">
+          <button class="button secondary" id="edit-trip">Configurar viaje</button>
+        </div>
+      </section>
+      <div id="storage-warning" class="notice warning" role="status" hidden></div>
+      <div id="message" class="toast" role="status" aria-live="polite" hidden></div>
+      <section id="route" class="route-strip" aria-label="Ruta obligatoria" hidden></section>
+      <section
+        id="coverage"
+        class="panel coverage-panel"
+        aria-label="Cobertura del viaje"
+        hidden
+      ></section>
+      <nav class="tabs" aria-label="Vistas">
+        <button id="tab-plan" class="tab active" aria-pressed="true">Planificación</button>
+        <button id="tab-compare" class="tab" aria-pressed="false">
+          Comparar viajes <span id="combination-count" class="tab-count"></span>
+        </button>
+      </nav>
+      <section id="plan-view" class="workspace">
+        <aside class="panel stages-panel">
+          <div class="panel-header compact stage-panel-head">
+            <h2>Conexiones disponibles</h2>
+            <button class="button primary" id="add-stage" type="button">+ Añadir conexión</button>
+          </div>
+          <div id="stages"></div>
+        </aside>
+        <section id="editor" class="panel editor-panel"></section>
+      </section>
+      <section id="compare-view" hidden>
+        <div id="summary" class="summary-grid" aria-label="Resumen"></div>
+        <section class="panel comparison-panel">
+          <div class="panel-header comparison-head">
+            <div>
+              <h2>Viajes completos</h2>
+              <p class="muted">
+                Rutas del grafo que pasan por todos los destinos obligatorios, en orden.
+              </p>
+            </div>
+            <div class="sort-control">
+              <label for="sort">Ordenar por</label
+              ><select id="sort">
+                <option value="price">Menor coste</option>
+                <option value="duration">Menor duración de trayectos</option>
+                <option value="baggage">Mejor cobertura de equipaje</option>
+                <option value="nights">Menos noches de viaje</option>
+              </select>
+            </div>
+          </div>
+          <div class="filters">
+            <label><input id="filter-bag" type="checkbox" /> Solo equipaje suficiente</label
+            ><label><input id="filter-time" type="checkbox" /> Solo horarios comprobables</label>
+          </div>
+          <div id="comparison"></div>
+        </section>
+        <section class="panel detail-panel" id="combination-detail" hidden></section>
+      </section>
+      <footer>
+        <span>Planificador de viajes · v1.0.0</span
+        ><span id="save-status">Datos guardados en este navegador</span>
+        <div class="footer-actions">
+          <button id="demo" class="text-button">Cargar ejemplo</button
+          ><button id="reset" class="text-button danger-text">
+            Reiniciar · borrar datos locales
+          </button>
+        </div>
+      </footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form id="dialog-form">
+        <div class="dialog-header">
+          <h2 id="dialog-title"></h2>
+          <button
+            type="button"
+            class="icon-button button close-button"
+            id="close-dialog"
+            aria-label="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="dialog-body" id="dialog-body"></div>
+        <div id="form-error" class="notice warning" role="alert" hidden></div>
+        <div class="dialog-footer">
+          <button type="button" class="button secondary" id="cancel-dialog">Cancelar</button
+          ><button class="button primary" type="submit" id="dialog-submit">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+    <noscript>Esta aplicación necesita JavaScript para funcionar.</noscript>
+  </body>
+</html>

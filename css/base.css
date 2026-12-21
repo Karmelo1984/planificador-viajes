@@ -1,0 +1,171 @@
+:root {
+  color-scheme: light;
+
+  --bg: #e9eeef;
+  --surface: #f9fbfa;
+  --surface2: #eef3f2;
+  --text: #1a2c31;
+  --muted: #52666d;
+  --border: #cbd8d7;
+  --accent: #126c66;
+  --accent-hover: #0d5752;
+  --accent-soft: #e0efed;
+  --accent-text: #115f59;
+  --on-accent: #fff;
+  --warn: #88500c;
+  --warn-bg: #f8eddb;
+  --danger: #a33735;
+  --danger-bg: #f8e9e7;
+  --shadow: 0 2px 6px #17343c0a, 0 8px 24px #17343c06;
+  --radius: 14px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #11191e;
+  --surface: #19242b;
+  --surface2: #202e35;
+  --text: #e7eff0;
+  --muted: #9eb0b6;
+  --border: #34444b;
+  --accent: #65bfb2;
+  --accent-hover: #82ccbd;
+  --accent-soft: #263e3e;
+  --accent-text: #84d5c6;
+  --on-accent: #102b28;
+  --warn: #f2be78;
+  --warn-bg: #473421;
+  --danger: #ff9890;
+  --danger-bg: #462d2d;
+  --shadow: 0 3px 12px #0002;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Arial,
+    sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(28px, 3vw, 39px);
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+  font-weight: 720;
+}
+
+h2 {
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+h4 {
+  font-size: 14px;
+}
+
+p {
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.subtle {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  outline: none;
+}
+
+select {
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--accent);
+}

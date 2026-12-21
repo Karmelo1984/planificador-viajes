@@ -1,0 +1,208 @@
+/* Precios: contraste fuerte para resultados calculados; columnas compactas. */
+.price-table {
+  display: grid;
+  gap: 8px;
+}
+
+.price-table-row,
+.price-table-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 114px 145px;
+  gap: 12px;
+  align-items: center;
+}
+
+.price-table-heading {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.price-table-row {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.price-table-row:last-child {
+  border-bottom: 0;
+}
+
+.price-table-row > .field label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.price-table-row > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.calculated-value {
+  display: block;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 9px 10px;
+  color: var(--text);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.calculated-basis {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.connection-min > .field {
+  width: max-content;
+  max-width: 100%;
+}
+
+.connection-min input {
+  width: 100px;
+}
+
+.option-cost-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 14px 16px;
+  color: var(--text);
+}
+
+.option-cost-total > div {
+  display: grid;
+  gap: 3px;
+}
+
+.option-cost-total > div:last-child {
+  text-align: right;
+}
+
+.option-cost-total span {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.option-cost-total strong {
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.option-dialog #form-error {
+  flex-shrink: 0;
+  max-height: 100px;
+  overflow: auto;
+  margin: 0 12px 8px;
+}
+
+@media (width <= 720px) {
+  .option-modal-head {
+    padding: 10px 13px 0;
+  }
+
+  .option-panes {
+    padding: 12px 13px;
+  }
+
+  .option-tabs {
+    gap: 16px;
+  }
+
+  .option-tab {
+    font-size: 12px;
+  }
+
+  .endpoint-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .transport-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stop-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .price-table-row,
+  .price-table-heading {
+    grid-template-columns: minmax(0, 1fr) 94px 122px;
+    gap: 7px;
+  }
+
+  .price-table-row input,
+  .price-table-row select {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+}
+
+@media (width <= 420px) {
+  .option-tabs {
+    gap: 12px;
+  }
+
+  .option-tab {
+    font-size: 11px;
+  }
+
+  .option-modal-head > .field {
+    margin-bottom: 5px;
+  }
+
+  .option-context {
+    font-size: 11px;
+  }
+
+  .option-context strong {
+    font-size: 13px;
+  }
+
+  .price-table-row,
+  .price-table-heading {
+    grid-template-columns: minmax(0, 1fr) 78px 93px;
+    gap: 5px;
+  }
+
+  .price-table-heading,
+  .price-table-row > span,
+  .calculated-basis {
+    font-size: 11px;
+  }
+
+  .calculated-value {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+
+  .option-cost-total strong {
+    font-size: 18px;
+  }
+
+  .stop-fields,
+  .timezone-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .price-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .segment-selector {
+    flex-wrap: wrap;
+  }
+}

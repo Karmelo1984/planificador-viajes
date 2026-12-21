@@ -1,0 +1,290 @@
+/* Equipaje: disposición horizontal aprobada, controles ajustados a su etiqueta. */
+.bag-type-card {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+}
+
+.bag-type-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.bag-type-title h3 {
+  color: var(--text);
+  font-weight: 750;
+  font-size: 17px;
+  margin-bottom: 2px;
+}
+
+.bag-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 17px;
+  align-items: start;
+}
+
+.bag-layout h4 {
+  font-size: 11px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.bag-quantities {
+  min-width: 0;
+}
+
+.bag-quantity-fields {
+  display: flex;
+  align-items: end;
+  gap: 9px 12px;
+  flex-wrap: wrap;
+}
+
+/* El ancho de la etiqueta determina el de la cantidad, no el tamaño intrínseco del input. */
+.bag-quantity-fields .field {
+  display: grid;
+  grid-template-columns: max-content;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  gap: 5px;
+}
+
+.bag-quantity-fields .field label,
+.bag-limit-fields label {
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.bag-quantity-fields .field input {
+  width: 0;
+  min-width: 100%;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.bag-limits {
+  border-left: 1px solid var(--border);
+  padding-left: 17px;
+  min-width: 0;
+}
+
+.bag-limit-fields {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: nowrap;
+}
+
+.bag-limit-fields > .field {
+  flex: 1 1 74px;
+  min-width: 65px;
+  max-width: 108px;
+}
+
+.dimension-fields {
+  display: flex;
+  gap: 5px;
+  align-items: end;
+  flex: 3 1 240px;
+  min-width: 0;
+}
+
+.dimension-fields > .field {
+  flex: 1 1 68px;
+  min-width: 55px;
+  max-width: 108px;
+}
+
+.dimension-fields > span {
+  padding: 0 0 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bag-limit-fields input {
+  padding: 8px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bag-limit-fields input::-webkit-inner-spin-button,
+.bag-quantity-fields input::-webkit-inner-spin-button {
+  margin: 0;
+}
+
+.dimension-caption {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+  margin-top: 4px;
+}
+
+.bag-maximum {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bag-maximum > .field {
+  width: 76px;
+}
+
+.bag-price-row {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  gap: 14px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.bag-unit-price {
+  width: max-content;
+  max-width: 100%;
+}
+
+.bag-unit-price .field input {
+  width: 130px;
+}
+
+.bag-unit-price label {
+  color: var(--text);
+}
+
+.individual-prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.individual-prices .field {
+  width: 90px;
+}
+
+.bag-total-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.bag-total-strip strong {
+  color: var(--accent-text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.legacy-fee {
+  display: grid;
+  gap: 6px;
+}
+
+.legacy-fee > .button {
+  justify-self: start;
+}
+
+.requirements-grid {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) 112px 112px;
+  align-items: center;
+  gap: 9px;
+}
+
+.requirements-grid > strong {
+  font-size: 12px;
+}
+
+.requirements-grid .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (width <= 980px) {
+  .bag-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .bag-limits {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+
+  .bag-limit-fields {
+    max-width: 440px;
+  }
+
+  .dimension-caption {
+    text-align: left;
+    margin-left: 100px;
+  }
+}
+
+@media (width <= 720px) {
+  .bag-type-card {
+    padding: 11px;
+  }
+
+  .requirements-grid {
+    grid-template-columns: minmax(80px, 1fr) 84px 86px;
+    gap: 6px;
+  }
+}
+
+@media (width <= 420px) {
+  .bag-quantity-fields {
+    gap: 8px;
+  }
+
+  .bag-quantity-fields .field label,
+  .bag-limit-fields label {
+    font-size: 11px;
+  }
+
+  .bag-limit-fields {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .bag-limit-fields > .field {
+    min-width: 58px;
+  }
+
+  .dimension-fields {
+    gap: 3px;
+    flex-basis: 190px;
+  }
+
+  .dimension-fields > .field {
+    min-width: 45px;
+  }
+
+  .bag-limit-fields input {
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+}

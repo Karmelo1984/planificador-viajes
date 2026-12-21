@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+
+# Compilación
+dist/
+build/
+out/
+_site/
+
+# Pruebas y cobertura
+coverage/
+test-results/
+playwright-report/
+
+# Código minificado
+*.min.js
+*.min.css
+
+# Datos privados
+viaje-*.json
+exports/
+local-data/
+private/
+
+# Archivos temporales
+.cache/
+.tmp/
+tmp/
+temp/

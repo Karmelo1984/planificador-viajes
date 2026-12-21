@@ -1,0 +1,266 @@
+/* Modal de opción: cabecera y pestañas fijas, contenido desplazable. */
+dialog.option-dialog {
+  width: min(1120px, calc(100% - 24px));
+}
+
+.option-dialog form {
+  min-height: 0;
+}
+
+.option-dialog .dialog-body {
+  padding: 0;
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.option-modal-head {
+  flex: 0 0 auto;
+  padding: 14px 21px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.option-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.option-context strong {
+  color: var(--accent-text);
+  font-size: 15px;
+}
+
+.option-context span {
+  color: var(--muted);
+}
+
+.option-modal-head .notice {
+  font-size: 12px;
+  padding: 5px 9px;
+  margin: 0 0 9px;
+}
+
+.option-modal-head > .field {
+  max-width: 640px;
+  margin-bottom: 12px;
+}
+
+.option-tabs {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+}
+
+.option-tab {
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 13px;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+
+.option-tab.active {
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.segment-selector {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.segment-selector > .field {
+  flex: 1;
+}
+
+.option-panes {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 21px 20px;
+  scrollbar-gutter: stable;
+  background: var(--surface);
+}
+
+.option-pane,
+.segment-pane {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+
+.option-pane fieldset {
+  display: grid;
+  gap: 11px;
+  background: var(--surface);
+  padding: 12px;
+}
+
+.option-pane legend {
+  font-weight: 700;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.transport-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.5fr) minmax(100px, 0.85fr) minmax(
+      120px,
+      1fr
+    );
+  gap: 10px;
+  align-items: end;
+}
+
+.endpoint-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  align-items: start;
+}
+
+.endpoint-card > .field {
+  margin: 0;
+}
+
+.timezone-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 9px;
+}
+
+.option-dialog select:disabled {
+  opacity: 1;
+  color: var(--text);
+  background: var(--surface2);
+  -webkit-text-fill-color: var(--text);
+}
+
+.time-summary {
+  display: flex;
+  gap: 8px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.time-summary strong {
+  font-size: 13px;
+}
+
+.manual-duration {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.manual-duration .field {
+  max-width: 180px;
+  padding-top: 7px;
+}
+
+.stop-switch,
+.stop-header,
+.stop-wait {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.segmented-choice {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface2);
+}
+
+.segmented-choice button {
+  min-height: 30px;
+  font-size: 12px;
+  padding: 4px 11px;
+}
+
+.stop-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface2);
+}
+
+.stop-card h4 {
+  color: var(--text);
+}
+
+.stop-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.stop-wait .optional-fields {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.optional-fields .field {
+  width: 85px;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inline-check input {
+  flex: 0 0 auto;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.scale-hotel {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.scale-hotel .stop-fields {
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+
+.price-fields {
+  display: grid;
+  grid-template-columns: 130px minmax(155px, 220px);
+  gap: 10px;
+  align-items: end;
+}

@@ -1,0 +1,25 @@
+{
+  "name": "planificador-viajes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "lint": "eslint . && stylelint \"css/**/*.css\" && prettier --check .",
+    "format": "eslint . --fix && stylelint \"css/**/*.css\" --fix && prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard": "^41.1.0"
+  },
+  "engines": {
+    "node": "^24.15.0"
+  }
+}
