@@ -3,14 +3,16 @@ import * as M from "../../domain/index.js";
 import { esc, money, rangeLabel, safeUrl } from "../utils/format.js";
 import { state } from "../state/state.js";
 import { MAX_AMOUNT } from "../../constants/limits.js";
+import { PLACEHOLDERS } from "../../constants/placeholders.js";
+import { fieldKey } from "./tooltip.js";
 
 export function rangeNotice() {
   const label = rangeLabel();
   return label ? '<p class="notice">Fechas del viaje: ' + esc(label) + "</p>" : "";
 }
 
-export const pill = (label, type = "") =>
-  '<span class="pill ' + type + '">' + esc(label) + "</span>";
+export const pill = (label, type = "", tip = "ui.pill") =>
+  '<span class="pill ' + type + '" data-tip="' + tip + '">' + esc(label) + "</span>";
 
 const dataButton = (className, label, kind, ids, title = "") =>
   '<button type="button" class="button ' +
@@ -21,15 +23,15 @@ const dataButton = (className, label, kind, ids, title = "") =>
   Object.entries(ids)
     .map(([k, v]) => "data-" + k + '="' + esc(v) + '"')
     .join(" ") +
-  (title ? ' title="' + esc(title) + '" aria-label="' + esc(title) + '"' : "") +
+  (title ? ' aria-label="' + esc(title) + '"' : "") +
   ">" +
   esc(label) +
   "</button>";
 
-export const action = (label, kind, ids = {}, type = "secondary", title = "") =>
+export const action = (label, kind, ids = {}, type = "aux", title = "") =>
   dataButton("compact-button " + type, label, kind, ids, title);
 
-export const button = (label, kind, ids = {}, type = "primary") =>
+export const button = (label, kind, ids = {}, type = "create") =>
   dataButton(type, label, kind, ids);
 
 export const empty = (title, body) =>
@@ -85,13 +87,20 @@ const fieldWrapper = (name, label, control, hint = "") =>
   (hint ? "<small>" + esc(hint) + "</small>" : "") +
   "</div>";
 
+/** Ejemplo del campo; un `placeholder=` explícito en `attrs` (nombres de ubicación u hotel) manda. */
+const placeholderAttr = (name, attrs) => {
+  const text = PLACEHOLDERS[fieldKey(name)];
+  return text && !attrs.includes("placeholder=") ? ` placeholder="${esc(text)}"` : "";
+};
+
 export function field(name, label, value = "", type = "text", attrs = "", hint = "") {
-  const control = `<input id="f-${name}" name="${name}" type="${type}" value="${esc(value ?? "")}" ${attrs}>`;
+  const example = ["text", "number"].includes(type) ? placeholderAttr(name, attrs) : "";
+  const control = `<input id="f-${name}" name="${name}" type="${type}" value="${esc(value ?? "")}"${example} ${attrs}>`;
   return fieldWrapper(name, label, control, hint);
 }
 
 export function textArea(name, label, value = "", hint = "") {
-  const control = `<textarea id="f-${name}" name="${name}" maxlength="2000" rows="3">${esc(value)}</textarea>`;
+  const control = `<textarea id="f-${name}" name="${name}" maxlength="2000" rows="3"${placeholderAttr(name, "")}>${esc(value)}</textarea>`;
   return fieldWrapper(name, label, control, hint);
 }
 
@@ -122,10 +131,16 @@ export const intField = (name, label, value, attrs = "") =>
   field(name, label, value, "number", 'step="1" min="0" max="100" ' + attrs);
 
 export const required = 'required maxlength="150"',
+  /** Atributos de los nombres propios de ubicación y hotel: su ejemplo difiere del de una opción. */
+  locationName = `required maxlength="150" placeholder="${PLACEHOLDERS.locationName}"`,
+  hotelName = `required maxlength="150" placeholder="${PLACEHOLDERS.hotelName}"`,
   maxText = 'maxlength="2000"';
 
-export const countryOptions = { "": "Selecciona un país", ...M.GEO.countries };
-
-export function countrySelect(name, label, value) {
-  return select(name, label, value, countryOptions, "required");
+/** Único selector de países de la aplicación: prioritarios, separador y resto. */
+export function countrySelect(name, label, value, attrs = "required") {
+  const group = ({ label: heading, codes }) =>
+    `<optgroup label="${esc(heading)}">${options(Object.fromEntries(codes.map((c) => [c, M.GEO.name(c)])), value)}</optgroup>`;
+  const [priority, rest] = M.GEO.groups;
+  const control = `<select id="f-${name}" name="${name}" ${attrs}><option value="">Selecciona un país</option>${group(priority)}<hr>${group(rest)}</select>`;
+  return fieldWrapper(name, label, control);
 }

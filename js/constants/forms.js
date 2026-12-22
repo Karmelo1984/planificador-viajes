@@ -24,3 +24,6 @@ export const SEGMENT_FIELDS = [
   "url",
   "notes",
 ];
+
+/** Valor del selector de ubicación que despliega los campos de una ubicación nueva. */
+export const NEW = "__new__";

@@ -1,0 +1,456 @@
+/* Editor gráfico, panel contextual y vista de lista. */
+.graph-view {
+  min-width: 0;
+}
+
+.graph-canvas {
+  position: relative;
+  margin: 14px;
+  height: clamp(420px, 68vh, 780px);
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--surface2);
+}
+
+#graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+#graph:active {
+  cursor: grabbing;
+}
+
+#graph:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.node,
+.edge,
+.edge-tag {
+  cursor: pointer;
+  outline: none;
+}
+
+/* Nodos: ubicaciones físicas (tonos verdosos). Aristas: conexiones de transporte (tonos azulados). */
+.node .card {
+  fill: var(--node-bg);
+  stroke: var(--node-border);
+  stroke-width: 1.5;
+}
+
+.edge-tag .card {
+  fill: var(--edge-bg);
+  stroke: var(--edge-line);
+  stroke-width: 1.5;
+}
+
+.node text {
+  fill: var(--node-text);
+  font-size: 12px;
+}
+
+.edge-tag text {
+  fill: var(--edge-text);
+  font-size: 12px;
+}
+
+.node .card-name {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.edge-tag .card-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.node .card-sub,
+.node .card-row,
+.node .card-total,
+.edge-tag .card-row {
+  fill-opacity: 0.85;
+}
+
+.node .card-value,
+.edge-tag .card-value {
+  text-anchor: end;
+  font-weight: 650;
+}
+
+.node .card-price {
+  fill: var(--node-strong);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.edge-tag .card-price {
+  fill: var(--edge-strong);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.node text.card-total {
+  font-weight: 650;
+}
+
+.node rect.card-total {
+  fill: var(--surface);
+  fill-opacity: 0.55;
+}
+
+.edge-tag .card-foot {
+  text-anchor: middle;
+  fill-opacity: 0.85;
+  font-weight: 650;
+  font-size: 11px;
+}
+
+.node .card-sep {
+  stroke: var(--node-border);
+}
+
+.edge-tag .card-sep {
+  stroke: var(--edge-line);
+  stroke-opacity: 0.6;
+}
+
+/* Origen y destinos obligatorios: borde verde reforzado. */
+.node.origin .card,
+.node.destination .card {
+  stroke: var(--node-required);
+  stroke-width: 3;
+}
+
+.node.pending .card {
+  stroke-dasharray: 6 5;
+}
+
+/* Seleccionado: borde reforzado dentro de la misma familia cromática. */
+.node.selected .card,
+.node:focus-visible .card {
+  stroke: var(--node-strong);
+  stroke-width: 4;
+}
+
+.edge-line {
+  fill: none;
+  stroke: var(--edge-line);
+  stroke-width: 1.7;
+}
+
+/* Horario fijo: línea continua; flexible o bajo demanda: discontinua. */
+.edge.flexible .edge-line {
+  stroke-dasharray: 7 5;
+}
+
+.edge.pending .edge-line {
+  stroke-dasharray: 2 5;
+}
+
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+}
+
+.arrow-head {
+  fill: var(--edge-line);
+}
+
+.arrow-head.selected {
+  fill: var(--edge-strong);
+}
+
+.edge:hover .edge-line,
+.edge:focus-visible .edge-line,
+.edge.selected .edge-line {
+  stroke: var(--edge-strong);
+  stroke-width: 3;
+}
+
+.edge.current .edge-line {
+  stroke-width: 4.5;
+}
+
+.edge-tag.selected .card,
+.edge-tag:focus-visible .card {
+  stroke: var(--edge-strong);
+  stroke-width: 3.5;
+}
+
+.edge-tag.current .card {
+  stroke-width: 4;
+}
+
+/* Opciones de la oferta seleccionada. */
+.edge.offer-member .edge-line {
+  stroke: var(--edge-strong);
+  stroke-width: 4;
+}
+
+.edge-tag.offer-member .card {
+  stroke: var(--edge-strong);
+  stroke-width: 4;
+}
+
+.offer-badge {
+  cursor: pointer;
+  outline: none;
+}
+
+.offer-badge rect {
+  fill: var(--edge-strong);
+  stroke: var(--edge-bg);
+  stroke-width: 2;
+}
+
+.offer-badge text {
+  fill: var(--on-edge);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.offer-badge:hover rect,
+.offer-badge:focus-visible rect,
+.offer-badge.selected rect {
+  stroke: var(--focus-ring);
+}
+
+.node.dimmed,
+.edge.dimmed,
+.edge-tag.dimmed {
+  opacity: 0.2;
+}
+
+.graph-legend {
+  position: absolute;
+  inset: auto 10px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.graph-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-line {
+  width: 30px;
+  border-top: 2px solid var(--edge-line);
+}
+
+.legend-line.flexible {
+  border-top-style: dashed;
+}
+
+.legend-node {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--node-required);
+  border-radius: 4px;
+  background: var(--node-bg);
+}
+
+.legend-offer {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--edge-strong);
+  color: var(--on-edge);
+  font-size: 11px;
+}
+
+/* Indicador informativo: no es un botón. */
+.positions-status {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.graph-empty {
+  position: absolute;
+  inset: 45% 20px auto;
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.context-panel {
+  overflow-wrap: anywhere;
+}
+
+.context-panel > .panel-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.panel-body > .notice {
+  margin: 0;
+}
+
+.panel-body dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.panel-body dt {
+  color: var(--muted);
+}
+
+.panel-body dd {
+  margin: 0;
+}
+
+.alternatives-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.context-panel .option-header {
+  flex-wrap: nowrap;
+  background: none;
+  border-bottom: 0;
+}
+
+.context-panel .option-card.current {
+  border: 2px solid var(--accent);
+}
+
+.context-panel .option-price {
+  white-space: normal;
+}
+
+.context-panel .option-price strong {
+  white-space: nowrap;
+}
+
+.card-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.option-times {
+  flex-basis: 100%;
+}
+
+.context-panel details {
+  border-top: 1px solid var(--border);
+}
+
+.context-panel summary {
+  padding: 9px 15px;
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.context-panel .segment-row {
+  grid-template-columns: 1fr;
+}
+
+.context-panel .segment-row > div:last-child {
+  grid-column: auto;
+}
+
+.context-panel .segment-price {
+  text-align: left;
+}
+
+.context-panel .option-body > .actions {
+  padding: 10px 0;
+}
+
+.list-view {
+  display: grid;
+  gap: 18px;
+  padding: 16px 20px;
+}
+
+.list-city {
+  display: grid;
+  gap: 8px;
+}
+
+.list-city h4 {
+  color: var(--muted);
+}
+
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.list-row.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (width <= 680px) {
+  .graph-canvas {
+    margin: 8px;
+    height: 65vh;
+  }
+
+  .graph-legend {
+    display: none;
+  }
+}

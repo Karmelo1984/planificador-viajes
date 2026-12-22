@@ -16,7 +16,7 @@ import {
   textArea,
 } from "../components/html.js";
 import { notify } from "../components/notify.js";
-import { openDialog } from "../components/dialog.js";
+import { openDialog, refreshDialogFields } from "../components/dialog.js";
 import { ROUTE_FIELDS } from "../../constants/forms.js";
 
 export function editTrip() {
@@ -51,7 +51,7 @@ export function captureTripDraft(form) {
     if (value !== null) state.tripDraft.meta[k] = value;
   }
   for (const stop of state.tripDraft.stops)
-    for (const k of ["city", "country", "minNights"]) {
+    for (const k of ["city", "country", "locationId", "minNights"]) {
       const value = form.get(stop.key + "-" + k);
       if (value !== null) stop[k] = value;
     }
@@ -107,19 +107,29 @@ function tripDraftMarkup() {
               : "Destino intermedio " + i) +
           '</strong><div class="actions">' +
           (i > 1
-            ? action("↑", "route-move", { key: stop.key, delta: -1 }, "secondary", "Subir destino")
+            ? action("↑", "route-move", { key: stop.key, delta: -1 }, "aux", "Subir destino")
             : "") +
           (i > 0 && i < d.stops.length - 1
-            ? action("↓", "route-move", { key: stop.key, delta: 1 }, "secondary", "Bajar destino")
+            ? action("↓", "route-move", { key: stop.key, delta: 1 }, "aux", "Bajar destino")
             : "") +
           (i > 0 && d.stops.length > 2
-            ? action("Eliminar", "route-remove", { key: stop.key }, "danger-text")
+            ? action("Eliminar", "route-remove", { key: stop.key }, "delete")
             : "") +
           "</div></div>" +
-          grid(
-            field(stop.key + "-city", "Ciudad", stop.city, "text", required),
-            countrySelect(stop.key + "-country", "País", stop.country),
-          ) +
+          (state.trip.locations.length
+            ? select(
+                stop.key + "-locationId",
+                "Ubicación concreta (opcional)",
+                stop.locationId || "",
+                {
+                  "": "Cualquiera de la ciudad",
+                  ...Object.fromEntries(
+                    state.trip.locations.map((l) => [l.id, l.name + " · " + l.city]),
+                  ),
+                },
+              )
+            : "") +
+          stopPlace(stop) +
           // En solo ida no hay salida posterior al último destino con la que comprobarlas.
           (i > 0 && (m.kind === "roundtrip" || i < d.stops.length - 1)
             ? field(
@@ -134,7 +144,7 @@ function tripDraftMarkup() {
       )
       .join("") +
     "<div>" +
-    button("+ Añadir destino obligatorio", "route-add", {}, "secondary") +
+    button("+ Añadir destino obligatorio", "route-add") +
     '</div><p class="notice" id="route-preview">' +
     esc(routePreview(d)) +
     "</p></fieldset>" +
@@ -181,9 +191,21 @@ function tripDraftMarkup() {
   );
 }
 
+/** Con ubicación concreta, ciudad y país salen de ella. */
+function stopPlace(stop) {
+  const l = stop.locationId && M.locationById(state.trip, stop.locationId);
+  if (l) Object.assign(stop, { city: l.city, country: l.country });
+  const lock = l ? ' disabled data-disabled-tip="stopPlace"' : "";
+  return grid(
+    field(stop.key + "-city", "Ciudad", stop.city, "text", required + lock),
+    countrySelect(stop.key + "-country", "País", stop.country, "required" + lock),
+  );
+}
+
 export function redrawTripDraft() {
   captureTripDraft(new FormData($("dialog-form")));
   $("dialog-body").innerHTML = tripDraftMarkup();
+  refreshDialogFields();
   $("f-kind")?.focus?.();
 }
 
@@ -204,6 +226,7 @@ export function refreshTripDraft(kind, ids) {
     if (j > 0 && j < d.stops.length) [d.stops[i], d.stops[j]] = [d.stops[j], d.stops[i]];
   }
   $("dialog-body").innerHTML = tripDraftMarkup();
+  refreshDialogFields();
 }
 
 function saveTripDraft(form) {
@@ -212,11 +235,15 @@ function saveTripDraft(form) {
     m = d.meta,
     title = String(m.title).trim();
   if (!title) throw Error("Introduce un nombre.");
-  const stops = d.stops.map((s, i) => ({
-    city: String(s.city).trim(),
-    country: s.country,
-    minNights: i ? M.integer(s.minNights) : 0,
-  }));
+  const stops = d.stops.map((s, i) => {
+    const l = s.locationId && M.locationById(state.trip, s.locationId);
+    return {
+      city: l ? l.city : String(s.city).trim(),
+      country: l ? l.country : s.country,
+      minNights: i ? M.integer(s.minNights) : 0,
+      ...(l ? { locationId: l.id } : {}),
+    };
+  });
   if (!stops.every((s) => s.city && M.knownCountry(s.country)))
     throw Error("Selecciona ciudad y país para el origen y todos los destinos.");
   const route = {
@@ -240,7 +267,7 @@ function saveTripDraft(form) {
     throw Error("La fecha límite de llegada no puede ser anterior a la salida.");
   if (
     m.currency !== state.trip.currency &&
-    state.trip.stages.some((s) => s.options.length) &&
+    state.trip.connections.some((s) => s.options.length) &&
     !confirm("Cambiar la moneda no convierte los importes. ¿Continuar?")
   )
     return false;
@@ -261,7 +288,7 @@ function saveTripDraft(form) {
     route.earliestDate !== state.trip.route.earliestDate ||
     route.latestDate !== state.trip.route.latestDate
   ) {
-    const affected = state.trip.stages.reduce(
+    const affected = state.trip.connections.reduce(
       (n, s) => n + s.options.filter((o) => M.optionRangeError(o, route)).length,
       0,
     );

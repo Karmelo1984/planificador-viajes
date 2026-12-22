@@ -3,7 +3,7 @@ import { BAGS } from "../constants/baggage.js";
 import { uid } from "./utils.js";
 
 /** Versión del esquema JSON, independiente de la versión de la aplicación. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 4;
 
 export const newBag = () => ({
   included: null,
@@ -44,23 +44,41 @@ export const newTrip = () => ({
   groupRequirements: { personal: 0, cabin: 0, checked: 0, special: 0 },
   notes: "",
   demo: false,
-  stages: [],
-  selectedId: null,
+  locations: [],
+  connections: [],
+  /** Ofertas comerciales: restricciones de contratación sobre opciones concretas. */
+  offers: [],
+  /** Posiciones del grafo por id de ubicación (nodos) o de opción (tarjetas). No influyen en los cálculos. */
+  layout: {},
   sort: "price",
 });
 
-export const newStage = (
-  origin = "",
-  destination = "",
-  originCountry = "",
-  destinationCountry = "",
-) => ({
+export const newLocation = (name = "", city = "", country = "", type = "other", zone = "") => ({
   id: uid(),
-  origin,
-  destination,
-  originCountry,
-  destinationCountry,
+  name,
+  city,
+  country,
+  zone,
+  type,
+  notes: "",
+  provisional: false,
+});
+
+export const newConnection = (fromId = "", toId = "") => ({
+  id: uid(),
+  fromId,
+  toId,
   options: [],
+});
+
+export const newSchedule = () => ({
+  type: "fixed",
+  days: [],
+  from: "",
+  to: "",
+  frequency: null,
+  duration: null,
+  wait: null,
 });
 
 export const newOption = (name = "Nueva opción") => ({
@@ -72,6 +90,20 @@ export const newOption = (name = "Nueva opción") => ({
   hotels: [],
   extraPrice: 0,
   minConnection: 0,
+  schedule: newSchedule(),
+  boardingMargin: 0,
+  /** ¿Se puede contratar sola, sin la oferta que la vincule? */
+  standalone: true,
+});
+
+/** Oferta que vincula opciones concretas con un precio conjunto. */
+export const newOffer = (optionIds = []) => ({
+  id: uid(),
+  optionIds,
+  price: null,
+  priceBasis: "person",
+  url: "",
+  notes: "",
 });
 
 export const newHotel = () => ({

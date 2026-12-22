@@ -1,9 +1,17 @@
-/** Adaptador de importación: único punto que conoce el esquema 1 y lo convierte al modelo actual. */
+/** Adaptadores de importación: único punto que conoce los esquemas 1 y 2. */
 import { BAGS } from "../constants/baggage.js";
 import { GEO } from "./countries.js";
-import { newBag, newLayover, newRoute, SCHEMA_VERSION } from "./factories.js";
-import { node, nodeKey } from "./places.js";
-import { effectiveOffset } from "./time.js";
+import {
+  newBag,
+  newConnection,
+  newLayover,
+  newLocation,
+  newRoute,
+  newSchedule,
+  SCHEMA_VERSION,
+} from "./factories.js";
+import { knownCountry, locationKey, node, nodeKey } from "./places.js";
+import { effectiveOffset, effectiveZone, zoneFor } from "./time.js";
 import { normalize, number, splitStation } from "./utils.js";
 import { validateTrip } from "./validation.js";
 
@@ -160,7 +168,7 @@ function migrateSegment(seg, stage) {
 }
 
 function migrateV1(data) {
-  data.schemaVersion = SCHEMA_VERSION;
+  data.schemaVersion = 2;
   if (isObject(data.requirements)) data.requirements.special ??= 0;
   data.groupRequirements ??= Object.fromEntries(Object.keys(BAGS).map((k) => [k, 0]));
   const stages = list(data.stages);
@@ -178,6 +186,109 @@ function migrateV1(data) {
   return data;
 }
 
+const PENDING = " (pendiente de confirmar)";
+
+const MODE_PLACES = {
+  flight: "airport",
+  train: "train",
+  metro: "metro",
+  bus: "bus",
+  ferry: "port",
+};
+
+/**
+ * Esquema 2 (grafo de ciudades) a 3 (grafo de ubicaciones). Cada extremo con estación pasa a
+ * una ubicación; sin estación se crea una provisional de la ciudad. No inventa desplazamientos:
+ * dos estaciones distintas quedan sin conectar.
+ */
+function migrateV2(data) {
+  if (!Array.isArray(data.stages) || !data.stages.every(isObject))
+    throw new Error("Formato de viaje o versión de esquema no válidos.");
+  const locations = new Map(),
+    connections = new Map();
+  function place(stage, segment, side) {
+    const from = side === "depart",
+      city = String(
+        segment?.[from ? "origin" : "destination"] || stage[from ? "origin" : "destination"] || "",
+      ),
+      raw =
+        segment?.[from ? "originCountry" : "destinationCountry"] ||
+        stage[from ? "originCountry" : "destinationCountry"],
+      country = knownCountry(raw) ? raw : "",
+      station = String(segment?.[from ? "originStation" : "destinationStation"] || "").trim();
+    const location = newLocation(
+      (station || city + PENDING).slice(0, 150),
+      city,
+      country,
+      station ? MODE_PLACES[segment.mode] || "other" : "other",
+    );
+    const zone = segment ? effectiveZone(segment, side) : "";
+    location.zone = zone && zoneFor(country, zone) ? zone : GEO.cityZone(country, city);
+    location.provisional = !station || !city || !country;
+    const key = locationKey(location) + "|" + location.provisional;
+    if (!locations.has(key)) locations.set(key, location);
+    else if (!locations.get(key).zone) locations.get(key).zone = location.zone;
+    return locations.get(key);
+  }
+  function connection(a, b, preferred) {
+    const key = a.id + ">" + b.id;
+    if (!connections.has(key)) {
+      const c = newConnection(a.id, b.id);
+      if (preferred && ![...connections.values()].some((x) => x.id === preferred)) c.id = preferred;
+      connections.set(key, c);
+    }
+    return connections.get(key);
+  }
+  for (const stage of data.stages) {
+    if (!Array.isArray(stage.options)) throw new Error("Etapa no válida.");
+    if (!stage.options.length)
+      connection(place(stage, null, "depart"), place(stage, null, "arrive"), stage.id);
+    for (const option of stage.options) {
+      if (!isObject(option) || !Array.isArray(option.segments))
+        throw new Error("Opción no válida.");
+      const first = option.segments[0],
+        last = option.segments.at(-1);
+      let a = place(stage, first, "depart"),
+        b = place(stage, last, "arrive");
+      if (a === b) {
+        option.notes = [
+          option.notes,
+          "Extremos históricos: " + [first?.originStation, last?.destinationStation].join(" → "),
+        ]
+          .filter(Boolean)
+          .join("\n");
+        a = place(stage, null, "depart");
+        b = place(stage, null, "arrive");
+      }
+      option.schedule ??= newSchedule();
+      option.boardingMargin ??= 0;
+      connection(a, b, stage.id).options.push(option);
+    }
+  }
+  const used = new Set([...connections.values()].flatMap((c) => [c.fromId, c.toId]));
+  data.locations = [...locations.values()].filter((l) => used.has(l.id));
+  data.connections = [...connections.values()];
+  data.layout = {};
+  data.schemaVersion = 3;
+  delete data.stages;
+  delete data.selectedId;
+  return data;
+}
+
+/** Esquema 3 → 4: las opciones antiguas se contratan por separado y no hay ofertas. */
+function migrateV3(data) {
+  for (const c of list(data.connections)) for (const o of list(c.options)) o.standalone ??= true;
+  data.offers = [];
+  data.schemaVersion = SCHEMA_VERSION;
+  return data;
+}
+
 /** Frontera de entrada (fichero o almacenamiento): migra lo antiguo y valida siempre. */
-export const importTrip = (data) =>
-  validateTrip(data?.schemaVersion === 1 ? migrateV1(structuredClone(data)) : data);
+export function importTrip(data) {
+  const version = data?.schemaVersion;
+  if (![1, 2, 3].includes(version)) return validateTrip(data);
+  let copy = structuredClone(data);
+  if (version === 1) copy = migrateV1(copy);
+  if (version <= 2) copy = migrateV2(copy);
+  return validateTrip(migrateV3(copy));
+}

@@ -4,12 +4,13 @@ Aplicación web estática (versión 1.0.0) para planificar viajes multidestino y
 
 ## Alcance y funcionalidades
 
-- Ruta obligatoria ordenada, de solo ida o ida y vuelta, con noches mínimas, fechas límite y margen de conexión.
-- Conexiones dirigidas entre ciudades con varias opciones (trayectos, escalas, hoteles, equipaje y enlaces).
-- Comparador de itinerarios completos por coste, duración, equipaje o noches, con el motivo de los descartes.
+- Editor gráfico de un multigrafo dirigido de **ubicaciones** (domicilio, aeropuerto, estaciones, puerto, alojamiento…), con varias opciones de transporte por conexión.
+- Horarios fijos, servicios regulares y bajo demanda.
+- Ruta obligatoria ordenada, de solo ida o ida y vuelta, con noches mínimas, fechas límite y márgenes.
+- Cobertura por tramo y comparador de itinerarios completos por coste, duración, equipaje o noches, con el motivo de los descartes.
 - Guardado local, exportación e importación JSON y temas claro (predeterminado) y oscuro.
 
-No busca ofertas, no consulta precios ni horarios reales y no convierte divisas.
+No busca ofertas, no consulta precios ni horarios reales, no usa mapas ni geolocalización y no convierte divisas.
 
 ## Requisitos de desarrollo
 
@@ -42,16 +43,26 @@ En _Settings → Pages_ selecciona **GitHub Actions** como origen. El flujo `.gi
 
 ## Cómo usarlo
 
-Al entrar por primera vez se carga un **ejemplo ficticio** con dos viajeros y la ruta Valencia → Seúl → Tokio → Valencia. El ejemplo distingue una reserva Valencia → Seúl con escala en Estambul de una combinación de tren, bus y avión vía Madrid; no son ofertas ni horarios reales. Pulsa «Reiniciar · borrar datos locales» para empezar de cero y volver al tema claro.
+Al entrar por primera vez se carga un **escenario ficticio** con dos viajeros: de casa en Valencia a Incheon vía Madrid, vía Zúrich o en vuelo directo. Los tramos Seúl → Tokio → Valencia quedan sin cubrir a propósito. «Reiniciar · borrar datos locales» empieza de cero.
 
-1. **Configura el viaje** antes de crear conexiones: nombre, viajeros, moneda, origen (ciudad y país), destinos obligatorios ordenados (ciudad y país), tipo de viaje (solo ida o ida y vuelta), fechas límite opcionales, noches mínimas en cada destino, margen mínimo de conexión y equipaje por persona más extras necesarios para el grupo. Los tipos con necesidad individual o de grupo superior a cero se muestran en las opciones.
-2. **Ruta obligatoria**: Valencia → Seúl → Tokio con ida y vuelta genera automáticamente Tokio → Valencia como último tramo. Con solo ida finaliza en Tokio. No añadas el origen de nuevo manualmente al definir la vuelta.
-3. **Registra conexiones dirigidas**: pulsa «Añadir conexión». Registra cada reserva por su origen y su destino final: un vuelo Valencia → Seúl vía Zúrich es una única conexión Valencia → Seúl, no dos. Un vuelo Madrid → Seúl vía Pekín deja pendiente Valencia → Madrid, que sí necesita su propia conexión. Cada pareja de ciudades y países agrupa opciones alternativas; el sentido inverso necesita su propia conexión.
-4. **Añade opciones a cada conexión**: pulsa «Nueva opción». Una opción representa una oferta indivisible. El formulario permite registrar un billete completo con su salida inicial, llegada final, precio, equipaje y escalas estructuradas (ciudad, país, estación, espera y hotel opcional). Si necesitas el detalle de cada vuelo, puedes desglosar sus trayectos internos, reordenarlos o retirarlos. La zona horaria se obtiene al indicar ciudad y país. Los cambios se aplican juntos al guardar.
-5. **Comprueba la cobertura**: los tramos obligatorios se marcan como cubiertos si hay un camino dirigido de opciones registradas, aunque se necesiten varias reservas independientes. Las escalas internas de una misma reserva no constituyen conexiones reutilizables ni cubren destinos obligatorios. Si solo existe Madrid → Seúl, se muestra Valencia → Seúl sin cubrir y se sugiere Valencia → Madrid como posible enlace. La cobertura topológica no garantiza compatibilidad temporal.
-6. **Añade hoteles y otros gastos**: hotel en destino o durante una escala, fechas de entrada y salida, habitaciones, precio total o por habitación y noche y enlace de la oferta.
-7. **Compara viajes**: se enumeran caminos simples de opciones paralelas por cada tramo obligatorio y se combinan respetando el orden de los destinos. Se descartan fechas pasadas, colisiones, estancias mínimas incumplidas, enlaces incompatibles y reservas repetidas, y se indica cuántas combinaciones caen por cada motivo. Puedes ordenar por coste, tiempo, equipaje o noches; selecciona una combinación para desglosar su ruta física.
-8. **Guarda o comparte**: ver «Persistencia e importación».
+1. **Configura el viaje**: viajeros, moneda, equipaje, destinos obligatorios ordenados (ciudad y país y, opcionalmente, una ubicación concreta), fechas límite, noches mínimas y margen mínimo entre conexiones.
+2. **Añade ubicaciones** al catálogo. Ciudad, país y zona horaria se guardan solo en la ubicación. Se avisa de posibles duplicados (nombre, ciudad y país normalizados) sin fusionarlos.
+3. **Añade conexiones**: pulsa «+ Añadir conexión» y elige origen y destino sobre el grafo, o «Usar formulario». Si la conexión ya existe se selecciona para añadir una alternativa; si no, se abre su primera opción y no se guarda nada hasta aceptarla. El sentido inverso es otra conexión.
+4. **Revisa la cobertura** en el panel superior: _Sin cubrir_, _Parcialmente cubierto_ (hay opciones que salen del origen o llegan al destino, pero no un camino), _Cubierto_ (camino dirigido) o _Verificado_ (además, un camino con horarios fijos comprobados, equipaje suficiente y precio completo). Horarios, equipaje y coste se indican por separado. Pulsa un tramo para enfocarlo.
+5. **Compara viajes** completos.
+
+### Editor gráfico
+
+- Clic o Intro en un nodo, arista o indicador de oferta muestra sus datos en el panel derecho. Todos los elementos tienen tooltip (ratón, teclado o toque) con su significado y consecuencias.
+- Los **nodos** (ubicaciones físicas) son verdosos y las **aristas** (conexiones de transporte: línea, flecha y tarjeta) azuladas. Origen y destinos obligatorios llevan borde verde reforzado; lo seleccionado refuerza su borde sin cambiar de color.
+- Cada **tarjeta de nodo** muestra ciudad, desfase UTC, llegadas, salidas (primera y última hora; no implica disponibilidad continua) y «Desde origen»: el menor coste conocido del grupo sumando conexiones dirigidas. No es el precio de un itinerario verificado en el tiempo; si falta algún precio en todos los caminos aparece «Sin confirmar».
+- Cada opción tiene su **tarjeta de arista** con precio del grupo, salida, llegada en hora local y duración real. Línea continua: horario fijo; discontinua: servicio regular o bajo demanda.
+- Arrastra los nodos y las tarjetas de arista (o usa las flechas con un nodo enfocado). Las posiciones se guardan solas en el navegador y en el JSON, por id de ubicación (nodos) o de opción (tarjetas); se conservan al editar y no influyen en los cálculos; un nodo nuevo ocupa un hueco cercano a sus conexiones. Arrastra el fondo (o flechas) para desplazar; Ctrl/⌘ + rueda, pellizco o `+`/`-` para el zoom.
+- «Centrar grafo» solo ajusta desplazamiento y zoom. «Reorganizar grafo» redistribuye por niveles de izquierda a derecha y pide confirmación si has movido nodos a mano.
+- Las aristas se trazan en ortogonal, con carriles propios, esquivando nodos y tarjetas. En grafos muy densos puede quedar algún cruce o tramo corto compartido, y el trazado tarda más (unos 2 s con 160 aristas).
+- Barra del grafo: «Vista lista», «Reorganizar grafo», «Centrar grafo» y zoom (auxiliares) y, juntos, «Añadir ubicación» y «Añadir conexión» (creación). El panel contextual solo ofrece acciones del elemento seleccionado. «Posiciones guardadas» es solo un indicador.
+- «Vista lista» agrupa las mismas conexiones por ciudad de origen en urbanas, nacionales e internacionales.
+- Eliminar una ubicación muestra las conexiones y opciones afectadas; si es obligatoria hay que elegir una sustituta.
 
 ### Modal de edición de opciones
 
@@ -59,17 +70,32 @@ El editor tiene tres pestañas con un único guardado:
 
 - **Transporte y horarios**: transporte, operador, servicio, tarifa, origen y destino, calendario propio en español y selectores separados de hora y minuto. Las horas son locales del extremo elegido. Escalas con ubicación, espera y alojamiento opcional. Duración total, en transporte y en espera calculadas.
 - **Equipaje**: cantidades por persona y por grupo, máximos opcionales, peso, dimensiones y precio de cada bulto extra. Los importes se calculan automáticamente. Los campos se organizan por tipo de equipaje y muestran su cobertura.
-- **Precio y condiciones**: tarifa, cargos calculados de equipaje y alojamiento, otros gastos, total del grupo, media por persona, URL de la oferta y notas. En caso de desglosar trayectos, un único selector permite cambiar de trayecto en las tres pestañas. Guarda todos los cambios a la vez; cancelar no modifica el viaje.
+- **Precio y condiciones**: **modalidad de contratación** (solo este trayecto o ida y vuelta; ver «Ofertas comerciales»), tarifa, cargos calculados de equipaje y alojamiento, otros gastos, total del grupo, media por persona, URL de la oferta y notas. En caso de desglosar trayectos, un único selector permite cambiar de trayecto en las tres pestañas. Guarda todos los cambios a la vez; cancelar no modifica el viaje.
 
 ### Modelo de grafo
 
-- **Vértice**: ciudad + código de país; los nombres se normalizan sin acentos ni mayúsculas. Usa el mismo nombre de ciudad de manera consistente.
-- **Arista dirigida**: un grupo de conexión origen → destino con una o varias ofertas paralelas. Cada oferta es una arista indivisible. Su lista `stops` contiene las escalas de la reserva. Ninguna escala crea vértices ni aristas. Los trayectos internos detallados tampoco se utilizan por separado.
-- **Pesos y restricciones**: precio, tiempo real en transporte y conexión, equipaje, alojamiento, fecha de salida y llegada, márgenes y estancias. La lista ordenada de destinos previstos se define en la configuración del viaje y no se modifica al registrar ofertas. Una escala no es una visita; solo cuentan los extremos que cumplen cada tramo obligatorio. Los vértices adicionales son enlaces entre reservas independientes. Los trayectos urbanos se registran dentro de una opción, no como bucles de una ciudad sobre sí misma.
-- No se utilizan los vuelos o trenes de una opción conjunta por separado de su reserva. Dentro de cada tramo obligatorio se descartan caminos que repitan una ciudad; tampoco se reutiliza una misma oferta concreta durante un itinerario.
-- El coste total es la suma de las ofertas elegidas, incluidos suplementos y hoteles. La duración incluye esperas entre conexiones intermedias; excluye las estancias deliberadas en los destinos obligatorios.
-- Una opción incompleta (por ejemplo sin fechas) puede aparecer como provisional; activa el filtro de horarios comprobables para excluirla. La cobertura de una ruta con conexiones registradas puede ser completa aun cuando no exista ninguna combinación compatible en el tiempo.
-- La búsqueda es exhaustiva hasta 20.000 combinaciones, 200.000 expansiones de búsqueda o 500.000 aristas evaluadas. Si se supera un límite, exige reducir las opciones; nunca presenta una muestra parcial como óptimo.
+- **Vértice**: ubicación concreta. Dos estaciones de una ciudad no están conectadas si no hay una opción entre ellas.
+- **Conexión**: par dirigido origen → destino (sin bucles ni duplicados) que agrupa opciones. **Cada opción es una arista** e indivisible: sus trayectos internos y escalas no se combinan por separado ni visitan destinos obligatorios.
+- El primer origen y el último destino de una opción proceden siempre de sus ubicaciones.
+- Destinos obligatorios: por ubicación concreta o, si no, por ciudad y país. Sin ubicación concreta el origen es el domicilio de esa ciudad, si existe.
+- Dentro de un tramo no se repite ubicación; entre tramos sí (ida y vuelta). No se reutiliza una misma opción en un itinerario.
+- La búsqueda es exhaustiva hasta 20.000 combinaciones, 200.000 expansiones o 500.000 aristas evaluadas; si se supera, se avisa y no se presentan resultados parciales.
+
+### Ofertas comerciales y optimizador
+
+- Se separan **ubicaciones** (nodos), **conexiones dirigidas**, **opciones** (aristas concretas) y **ofertas**. Una oferta (`trip.offers`) vincula ids de opciones con un precio conjunto (por persona o del grupo), enlace y condiciones; no es una arista ni altera la conectividad.
+- Cada opción tiene `standalone` («Se puede contratar por separado»). Si está marcada en una oferta, su precio individual es obligatorio; si no, solo puede usarse dentro de la oferta.
+- En el formulario, «Ida y vuelta» permite elegir una opción de regreso existente o crearla con el mismo editor (extremos inversos por defecto, modificables, con alta de ubicaciones). Todo se guarda a la vez o se descarta. El formulario gestiona la oferta principal de la opción; ofertas solapadas se crean desde cada opción.
+- El optimizador (`domain/offers.js`) elige para cada itinerario la mejor contratación: cada opción suelta (si puede) o dentro de una única oferta completa; el precio conjunto sustituye a las tarifas de las opciones cubiertas (equipaje, hoteles y otros gastos se mantienen), una opción solo entra en una oferta y los itinerarios sin contratación posible se descartan («por condiciones de contratación»). No se descarta ninguna ruta por coste parcial. El resultado incluye `commercial` (desglose individual/oferta, total por separado y ahorro; el ahorro solo existe si todos los precios individuales son comparables).
+- «Desde origen» ignora las opciones que solo existen dentro de una oferta. Eliminar una opción vinculada elimina, tras confirmar, las ofertas afectadas.
+
+### Horarios
+
+- **Fijo**: fecha y hora local de salida y llegada.
+- **Servicio regular**: días, franja local de la ubicación de origen, frecuencia y duración. La espera estimada es una frecuencia completa (caso peor).
+- **Bajo demanda**: duración, espera y franja opcional.
+
+Las horas de los servicios flexibles se **estiman**: entre dos conexiones salen en cuanto es posible; al inicio del viaje y tras un destino obligatorio se ajustan lo más tarde posible antes de la siguiente salida fija. El margen antes de embarcar es el mayor entre el global y el de la opción. Una cadena sin ningún horario fijo no tiene fechas y queda «sin comprobar».
 
 ### Fechas y zonas horarias
 
@@ -88,7 +114,7 @@ El editor tiene tres pestañas con un único guardado:
 - Todos los precios se introducen en una misma moneda. No se realiza conversión de divisas ni búsqueda de precios reales. Se almacenan enlaces HTTP(S) de hasta 16.384 caracteres, tanto de la reserva conjunta como de cada trayecto y hotel; no se consultan automáticamente ni se garantiza que sigan vigentes.
 - Una habitación por noche se multiplica por habitaciones y por diferencia de fechas de entrada y salida. Los importes se redondean a los decimales de la moneda (ninguno en JPY y KRW) y no pueden superar 1.000.000.000 por concepto. Las noches de viaje son diferencias de fechas locales de calendario, no necesariamente noches de hotel. El coste de hoteles se suma al transporte.
 - El tiempo de transporte se calcula restando los instantes UTC de salida inicial y llegada final; por tanto incluye automáticamente todas las escalas de una misma reserva. En el caso de varias reservas, se suman las esperas entre ellas, excepto las estancias previstas en los destinos obligatorios. La duración de las esperas declaradas se resta de la duración total para mostrar el tiempo en transporte. Si alguna espera se desconoce, el tiempo en transporte queda pendiente. Los hoteles asociados a una escala se incluyen una sola vez en el coste, junto a los hoteles independientes. No se conocen las horas exactas de cada escala si solo se indica la duración de la espera; el hotel se valida dentro del intervalo de la reserva cuando se conoce la zona de la escala y dentro del intervalo global del viaje.
-- El margen mínimo de conexión es configurable globalmente entre reservas independientes y por opción para sus trayectos internos. No certifica una conexión aérea ni comprueba visados, cambios de aeropuerto, tiempos de seguridad, equipaje en tránsito o condiciones de reserva; estos deben contrastarse antes de comprar.
+- El margen mínimo de conexión es configurable globalmente, antes de embarcar en cada opción y entre sus trayectos internos. No certifica una conexión aérea ni comprueba visados, cambios de aeropuerto, tiempos de seguridad, equipaje en tránsito o condiciones de reserva; estos deben contrastarse antes de comprar.
 - Se muestran precios pendientes y horarios sin comprobar en vez de asumir precio cero o compatibilidad. Un total completo se refiere a los conceptos registrados, no garantiza que estén incluidas todas las necesidades del viaje.
 - Los datos de ejemplo permanecen marcados como ficticios. «Reiniciar · borrar datos locales» borra las claves del planificador (viaje anterior, tema y copias de recuperación), restaura el tema claro y guarda una configuración nueva vacía. No borra los JSON ya descargados ni datos de otras aplicaciones. Exporta una copia antes de reiniciar.
 
@@ -98,14 +124,19 @@ El viaje y el tema se guardan automáticamente en `localStorage` (claves `travel
 
 ## Importación y exportación JSON
 
-«Exportar» descarga el viaje completo. «Importar» valida el fichero entero y sustituye el viaje solo previa confirmación; un fichero no válido no modifica nada.
+«Exportar» descarga el viaje completo, con catálogo y distribución gráfica. «Importar» valida el fichero entero y sustituye el viaje solo previa confirmación.
 
-El **esquema JSON** actual es el 2 (independiente de la versión 1.0.0 de la aplicación). Las copias del esquema 1 se convierten al importar (`js/domain/legacy-import.js`):
+El **esquema JSON** actual es el 4 (independiente de la versión 1.0.0 de la aplicación): añade `offers`, `standalone` por opción y posiciones de tarjetas en `layout`. Los esquemas 1 a 3 se convierten al importar; el 3 solo recibe `standalone: true` y `offers: []` (`js/domain/legacy-import.js`):
 
-- `via` pasa a escalas; `dimensions` a alto, ancho y largo, o a `dimensionsNote` si no se puede interpretar.
-- El suplemento global de equipaje se conserva como `historicSurcharge`, sin repartirlo ni sumarlo a precios por bulto; en el editor se puede sustituir por precios por bulto.
-- Las noches mínimas quedan solo en los destinos de `route.stops`; si no había ruta, se deduce cuando las conexiones forman una cadena.
-- Se completan países de algunas ciudades conocidas; el resto queda pendiente de selección manual.
+- Cada extremo con estación pasa a una ubicación; sin estación se crea una **provisional** («pendiente de confirmar»). Se conservan horarios, precios, equipaje, escalas, alojamientos, notas y enlaces.
+- No se inventan desplazamientos. Si antes se enlazaban reservas en estaciones distintas de una ciudad (llegar a ICN y salir de GMP), ahora hay que añadir esa conexión: hasta entonces habrá menos combinaciones.
+- Del esquema 1: `via` pasa a escalas, `dimensions` a alto, ancho y largo (o a una nota) y el suplemento global se conserva como `historicSurcharge`.
+
+## Sistema de diseño y formularios
+
+- Los colores son variables semánticas de `css/base.css` (nodos, aristas, acciones, campos y tooltip) con equivalentes en el tema oscuro. Los botones usan una sola categoría: `create` (crear/añadir), `edit`, `save`, `cancel`, `delete` y `aux`; el significado se expresa también con el texto.
+- Campos: opcional vacío neutro; obligatorio vacío resaltado en rojo suave sin texto; con error, borde rojo y mensaje bajo el campo asociado con `aria-describedby`; calculado de solo lectura; deshabilitado atenuado con su motivo en el tooltip. Al guardar con errores se marcan todos y se enfoca el primero (`ui/components/validation.js`).
+- Un único selector de países (`countrySelect`): «Países prioritarios» (Corea del Sur, España, Francia, Italia, Japón y Portugal) y «Resto de países», ambos ordenados en español y guardados por código ISO.
 
 ## Arquitectura y estructura
 
@@ -113,13 +144,19 @@ El **esquema JSON** actual es el 2 (independiente de la versión 1.0.0 de la apl
 css/                 Hojas por zona; el orden de los <link> en index.html fija la cascada
 js/
 ├── main.js          Punto de entrada
-├── constants/       Valores fijos por ámbito
+├── constants/       Valores fijos por ámbito; tooltips.js y messages.js centralizan ayudas y validaciones
 ├── domain/          Modelo, validaciones y algoritmos; no conoce el DOM
+│   ├── graph.js     Multigrafo, cobertura y combinaciones
+│   ├── offers.js    Ofertas comerciales y precio de un itinerario
+│   ├── schedule.js  Estimación de horarios flexibles
+│   ├── layout.js    Distribución por niveles y hueco para nodos nuevos
+│   ├── routing.js   Situación de tarjetas y trazado ortogonal de aristas
+│   ├── graph-info.js Valores informativos de las tarjetas
 │   └── index.js     Fachada pública del dominio
 └── ui/              Interfaz
     ├── app.js       Arranque
     ├── state/       Estado compartido, cambios sobre el viaje y persistencia
-    ├── components/  HTML reutilizable, diálogo, calendario, avisos y tema
+    ├── components/  HTML reutilizable, diálogo, validación de campos, tooltip, calendario, avisos y tema
     ├── utils/       Acceso al DOM, formato, validaciones y límites de fechas
     ├── views/       Pintado de cada zona
     ├── forms/       Formularios del diálogo (option/ es el editor de opciones)
@@ -135,7 +172,7 @@ Reglas para mantener la separación:
 
 ## Validación y pruebas
 
-Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las tres E2E recorren configuración y comparación, edición con escalas y equipaje, y persistencia con exportación e importación. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
+Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las cuatro E2E recorren configuración y comparación, el editor gráfico, persistencia con exportación e importación y el alta de una oferta de ida y vuelta. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
 
 ## Privacidad y limitaciones conocidas
 

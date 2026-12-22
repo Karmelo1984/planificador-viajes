@@ -1,11 +1,24 @@
 /* API pública del dominio: la interfaz y las pruebas solo importan desde aquí. */
 export { GEO } from "./countries.js";
-export { MODES } from "../constants/transport.js";
+export { MODES, LOCATION_TYPES, SCHEDULE_TYPES, WEEKDAYS } from "../constants/transport.js";
 export { BAGS } from "../constants/baggage.js";
 export { CURRENCIES } from "../constants/money.js";
 export { MAX_URL_LENGTH } from "../constants/limits.js";
-export { routeReady, requiredStops, nodeKey, coversStage, knownCountry } from "./places.js";
-export { coverage, combine, rank, DISCARD_REASONS } from "./graph.js";
+export {
+  routeReady,
+  requiredStops,
+  nodeKey,
+  locationKey,
+  locationById,
+  matchesStop,
+  knownCountry,
+} from "./places.js";
+export { syncTrip, applyEndpoints } from "./sync.js";
+export { isFlexible, waitEstimate } from "./schedule.js";
+export { autoLayout, placeMissing } from "./layout.js";
+export { routeEdges, overlaps, CELL } from "./routing.js";
+export { nodeInfo, edgeInfo, shortDay } from "./graph-info.js";
+export { startIds, coverage, combine, rank, DISCARD_REASONS, LEG_STATUS } from "./graph.js";
 export { decimals, price, sumMoney } from "./money.js";
 export {
   zoneCandidates,
@@ -29,8 +42,11 @@ export {
   newBag,
   newTrip,
   SCHEMA_VERSION,
-  newStage,
+  newLocation,
+  newConnection,
+  newSchedule,
   newOption,
+  newOffer,
   newHotel,
   newSegment,
 } from "./factories.js";
@@ -52,7 +68,17 @@ export {
   optionRangeError,
 } from "./dates.js";
 export { uid, number, integer, isHttpUrl } from "./utils.js";
+export {
+  offerOptions,
+  findOption,
+  offersOf,
+  offersTouching,
+  dropOffers,
+  offerPrice,
+  offerSavings,
+  priceItinerary,
+} from "./offers.js";
 export { hotelCost, segmentCost, calculateOption } from "./costs.js";
 export { validateTrip } from "./validation.js";
 export { importTrip } from "./legacy-import.js";
-export { demoTrip, graphDemoTrip } from "./demo.js";
+export { demoTrip } from "./demo.js";

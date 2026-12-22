@@ -1,36 +1,18 @@
-/** Viajes de ejemplo ficticios. */
-import { GEO } from "./countries.js";
-import { BAGS } from "../constants/baggage.js";
+/** Viaje de ejemplo ficticio: ninguna compañía, precio ni horario es un servicio confirmado. */
 import {
   newBag,
-  newHotel,
-  newLayover,
+  newConnection,
+  newLocation,
   newOption,
-  newSegment,
   newRoute,
-  newStage,
+  newSchedule,
+  newSegment,
   newTrip,
 } from "./factories.js";
-import { splitStation } from "./utils.js";
-import { addDays, effectiveOffset, gapMinutes, nights, today } from "./time.js";
+import { GEO } from "./countries.js";
+import { addDays, today } from "./time.js";
 import { node } from "./places.js";
-
-const COUNTRIES = {
-  Valencia: "ES",
-  Madrid: "ES",
-  Seúl: "KR",
-  Tokio: "JP",
-  Estambul: "TR",
-  Helsinki: "FI",
-  París: "FR",
-  Pekín: "CN",
-  Zúrich: "CH",
-};
-
-function setOffsets(seg) {
-  seg.departOffset = effectiveOffset(seg, "depart");
-  seg.arriveOffset = effectiveOffset(seg, "arrive");
-}
+import { syncTrip } from "./sync.js";
 
 export function demoTrip(now = new Date()) {
   const t = newTrip();
@@ -38,341 +20,130 @@ export function demoTrip(now = new Date()) {
     title: "Valencia · Seúl · Tokio",
     travelers: 2,
     demo: true,
-    notes:
-      "Ejemplo de planificación multidestino. Los precios, horarios y compañías son simulados.",
+    notes: "Escenario ficticio de demostración: compañías, precios y horarios son simulados.",
   });
-  const make = (from, to) => {
-    const s = newStage(from, to, COUNTRIES[from], COUNTRIES[to]);
-    t.stages.push(s);
-    return s;
+  const place = (name, city, country, type) => {
+    const l = newLocation(name, city, country, type, GEO.cityZone(country, city));
+    t.locations.push(l);
+    return l;
   };
-  const stage1 = make("Valencia", "Seúl"),
-    stage2 = make("Seúl", "Tokio"),
-    stage3 = make("Tokio", "Valencia");
-  function option(stage, name, segments, extra = 0) {
-    const o = newOption(name);
-    o.extraPrice = extra;
-    o.segments = segments.map((x) =>
-      Object.assign(
-        newSegment(),
-        {
-          bags: {
-            personal: { ...newBag(), included: 1 },
-            cabin: { ...newBag(), included: 1 },
-            checked: { ...newBag(), included: 1 },
-            special: newBag(),
-          },
-        },
-        x,
-      ),
-    );
-    stage.options.push(o);
+  const home = place("Casa", "Valencia", "ES", "home"),
+    sorolla = place("Joaquín Sorolla", "Valencia", "ES", "train"),
+    atocha = place("Atocha", "Madrid", "ES", "train"),
+    barajas = place("Barajas T4", "Madrid", "ES", "airport"),
+    vlc = place("Aeropuerto VLC", "Valencia", "ES", "airport"),
+    zrh = place("Aeropuerto ZRH", "Zúrich", "CH", "airport"),
+    icn = place("Incheon", "Seúl", "KR", "airport");
+  const start = addDays(today("", now), 60);
+  const bags = () => ({
+    personal: { ...newBag(), included: 1 },
+    cabin: { ...newBag(), included: 1 },
+    checked: { ...newBag(), included: 1 },
+    special: newBag(),
+  });
+  function connect(from, to, ...options) {
+    const c = newConnection(from.id, to.id);
+    c.options = options;
+    t.connections.push(c);
   }
-  option(stage1, "Vía Estambul", [
-    {
-      company: "Aerolínea A",
-      origin: "Valencia (VLC)",
-      destination: "Estambul (IST)",
-      depart: "2027-02-18T12:00",
-      arrive: "2027-02-18T18:00",
-      departOffset: "+01:00",
-      arriveOffset: "+03:00",
-      basePrice: 135,
-    },
-    {
-      company: "Aerolínea A",
-      origin: "Estambul (IST)",
-      destination: "Seúl (ICN)",
-      depart: "2027-02-18T21:00",
-      arrive: "2027-02-19T13:00",
-      departOffset: "+03:00",
-      arriveOffset: "+09:00",
-      basePrice: 375,
-    },
-  ]);
-  option(stage1, "Vía Madrid", [
-    {
-      mode: "train",
-      company: "Operador ferroviario",
-      origin: "Valencia",
-      destination: "Madrid Chamartín",
-      depart: "2027-02-18T08:30",
-      arrive: "2027-02-18T10:30",
-      departOffset: "+01:00",
-      arriveOffset: "+01:00",
-      basePrice: 35,
-    },
-    {
-      mode: "bus",
-      company: "Bus aeropuerto",
-      origin: "Madrid Chamartín",
-      destination: "Madrid (MAD)",
-      depart: "2027-02-18T11:00",
-      arrive: "2027-02-18T11:45",
-      departOffset: "+01:00",
-      arriveOffset: "+01:00",
-      basePrice: 5,
-    },
-    {
-      company: "Aerolínea B",
-      origin: "Madrid (MAD)",
-      destination: "Seúl (ICN)",
-      depart: "2027-02-18T15:00",
-      arrive: "2027-02-19T12:00",
-      departOffset: "+01:00",
-      arriveOffset: "+09:00",
-      basePrice: 455,
-    },
-  ]);
-  option(stage2, "Vuelo directo, con maleta", [
-    {
-      company: "Aerolínea C",
-      origin: "Seúl (ICN)",
-      destination: "Tokio (NRT)",
-      depart: "2027-02-22T09:00",
-      arrive: "2027-02-22T11:30",
-      departOffset: "+09:00",
-      arriveOffset: "+09:00",
-      basePrice: 130,
-    },
-  ]);
-  option(stage2, "Tarifa básica + equipaje", [
-    {
-      company: "Aerolínea D",
-      origin: "Seúl (GMP)",
-      destination: "Tokio (HND)",
-      depart: "2027-02-22T14:00",
-      arrive: "2027-02-22T16:20",
-      departOffset: "+09:00",
-      arriveOffset: "+09:00",
-      basePrice: 78,
-      bags: {
-        personal: { included: 1, added: 0 },
-        cabin: { included: 0, added: 0 },
-        checked: { included: 0, added: 1, extraPrice: 40 },
+  function option(name, segments, schedule, extra = {}) {
+    return Object.assign(newOption(name), extra, {
+      segments: segments.map((s) => Object.assign(newSegment(), { bags: bags() }, s)),
+      schedule: { ...newSchedule(), ...schedule },
+    });
+  }
+  const regular = (duration, frequency, from = "05:30", to = "23:30") => ({
+    type: "regular",
+    days: [1, 2, 3, 4, 5, 6, 0],
+    from,
+    to,
+    frequency,
+    duration,
+  });
+  const demand = (duration, wait = 10) => ({ type: "demand", duration, wait });
+  const ride = (mode, company, basePrice, priceBasis = "person", more = {}) => ({
+    mode,
+    company,
+    basePrice,
+    priceBasis,
+    ...more,
+  });
+  const unknownBags = () => ({ ...bags(), checked: newBag() });
+  const taxi = (price, duration) =>
+    option("Taxi", [ride("taxi", "", price, "group", { bags: unknownBags() })], demand(duration));
+  const timed = (day, depart, arrive) => ({
+    depart: addDays(start, day) + "T" + depart,
+    arrive: addDays(start, day + (arrive < depart ? 1 : 0)) + "T" + arrive,
+  });
+  const flight = (name, company, price, times, extra) =>
+    option(
+      name,
+      [ride("flight", company, price, "person", times)],
+      {},
+      {
+        boardingMargin: 60,
+        ...extra,
       },
-    },
-  ]);
-  option(stage3, "Vía Helsinki", [
-    {
-      company: "Aerolínea E",
-      origin: "Tokio (HND)",
-      destination: "Helsinki (HEL)",
-      depart: "2027-03-04T22:00",
-      arrive: "2027-03-05T05:30",
-      departOffset: "+09:00",
-      arriveOffset: "+02:00",
-      basePrice: 450,
-    },
-    {
-      company: "Aerolínea E",
-      origin: "Helsinki (HEL)",
-      destination: "Valencia (VLC)",
-      depart: "2027-03-05T09:00",
-      arrive: "2027-03-05T12:40",
-      departOffset: "+02:00",
-      arriveOffset: "+01:00",
-      basePrice: 135,
-    },
-  ]);
-  option(stage3, "Vía París", [
-    {
-      company: "Aerolínea F",
-      origin: "Tokio (HND)",
-      destination: "París (CDG)",
-      depart: "2027-03-04T09:00",
-      arrive: "2027-03-04T16:00",
-      departOffset: "+09:00",
-      arriveOffset: "+01:00",
-      basePrice: 475,
-    },
-    {
-      company: "Aerolínea F",
-      origin: "París (CDG)",
-      destination: "Valencia (VLC)",
-      depart: "2027-03-04T19:00",
-      arrive: "2027-03-04T21:00",
-      departOffset: "+01:00",
-      arriveOffset: "+01:00",
-      basePrice: 100,
-    },
-  ]);
-  option(stage3, "Vía Pekín y Zúrich", [
-    {
-      company: "Aerolínea G",
-      origin: "Tokio (NRT)",
-      destination: "Pekín (PEK)",
-      depart: "2027-03-04T10:00",
-      arrive: "2027-03-04T13:30",
-      departOffset: "+09:00",
-      arriveOffset: "+08:00",
-      basePrice: 108,
-    },
-    {
-      company: "Aerolínea H",
-      origin: "Pekín (PEK)",
-      destination: "Zúrich (ZRH)",
-      depart: "2027-03-04T23:30",
-      arrive: "2027-03-05T05:30",
-      departOffset: "+08:00",
-      arriveOffset: "+01:00",
-      basePrice: 350,
-    },
-    {
-      company: "Aerolínea I",
-      origin: "Zúrich (ZRH)",
-      destination: "Valencia (VLC)",
-      depart: "2027-03-05T10:00",
-      arrive: "2027-03-05T12:15",
-      departOffset: "+01:00",
-      arriveOffset: "+01:00",
-      basePrice: 84,
-    },
-  ]);
-  for (const o of stage1.options)
-    o.hotels.push(
-      Object.assign(newHotel(), {
-        name: "Hotel de ejemplo en Seúl",
-        city: "Seúl",
-        checkin: "2027-02-19",
-        checkout: "2027-02-22",
-        price: 75,
-        basis: "night",
-      }),
     );
-  for (const o of stage2.options)
-    o.hotels.push(
-      Object.assign(newHotel(), {
-        name: "Hotel de ejemplo en Tokio",
-        city: "Tokio",
-        checkin: "2027-02-22",
-        checkout: "2027-03-04",
-        price: 92,
-        basis: "night",
-      }),
-    );
-  for (const stage of t.stages)
-    for (const option of stage.options)
-      for (const seg of option.segments) {
-        for (const [place, station] of [
-          ["origin", "originStation"],
-          ["destination", "destinationStation"],
-        ]) {
-          const parts = splitStation(seg[place]);
-          if (parts) {
-            seg[place] = parts.city;
-            seg[station] = parts.station;
-          } else if (seg[place] === "Madrid Chamartín") {
-            seg[place] = "Madrid";
-            seg[station] = "Chamartín";
-          } else if (seg.mode === "train" && seg[place] === "Valencia")
-            seg[station] = "Joaquín Sorolla";
-        }
-        for (const k of Object.keys(BAGS)) seg.bags[k] = { ...newBag(), ...seg.bags[k] };
-        if (seg.mode === "flight") seg.fare = "Económica";
-      }
-  for (const stage of t.stages)
-    for (const option of stage.options)
-      for (const seg of option.segments) {
-        seg.originCountry = COUNTRIES[seg.origin];
-        seg.destinationCountry = COUNTRIES[seg.destination];
-        seg.departZone = GEO.cityZone(seg.originCountry, seg.origin);
-        seg.arriveZone = GEO.cityZone(seg.destinationCountry, seg.destination);
-        setOffsets(seg);
-      }
+
+  connect(
+    home,
+    sorolla,
+    taxi(12, 15),
+    option("Metro", [ride("metro", "Metrovalencia", 1.5)], regular(25, 10)),
+  );
+  connect(
+    home,
+    vlc,
+    taxi(22, 25),
+    option("Metro", [ride("metro", "Metrovalencia", 3.9)], regular(30, 12)),
+  );
+  connect(
+    sorolla,
+    atocha,
+    option("AVE", [ride("train", "Renfe", 45, "person", timed(0, "07:00", "08:55"))]),
+    option("OUIGO", [ride("train", "OUIGO", 29, "person", timed(0, "08:10", "10:05"))]),
+  );
+  connect(
+    atocha,
+    barajas,
+    option("Cercanías", [ride("train", "Renfe", 3)], regular(40, 20)),
+    taxi(33, 25),
+    option(
+      "Metro + Autobús",
+      [
+        ride("metro", "Metro de Madrid", 5, "person", {
+          destination: "Madrid",
+          destinationCountry: "ES",
+          arriveZone: "Europe/Madrid",
+          destinationStation: "Avenida de América",
+        }),
+        ride("bus", "EMT", 0, "person", {
+          origin: "Madrid",
+          originCountry: "ES",
+          departZone: "Europe/Madrid",
+          originStation: "Avenida de América",
+        }),
+      ],
+      regular(55, 10),
+    ),
+  );
+  connect(barajas, icn, flight("Avión", "Aerolínea B", 455, timed(0, "14:00", "10:30")));
+  connect(vlc, zrh, flight("Avión", "Aerolínea H", 85, timed(0, "09:00", "11:10")));
+  connect(zrh, icn, flight("Avión", "Aerolínea H", 390, timed(0, "13:30", "08:30")));
+  // El vuelo nocturno llega al día siguiente en hora local de Seúl.
+  for (const c of t.connections.filter((x) => x.toId === icn.id))
+    for (const o of c.options)
+      o.segments[0].arrive = addDays(start, 1) + o.segments[0].arrive.slice(10);
+  connect(vlc, icn, flight("Vuelo directo", "Aerolínea A", 610, timed(0, "12:00", "13:00")));
+  t.connections.at(-1).options[0].segments[0].arrive = addDays(start, 1) + "T08:00";
   t.route = {
     ...newRoute(),
-    stops: [node("Valencia", "ES"), node("Seúl", "KR", 2), node("Tokio", "JP", 5)],
+    stops: [
+      { ...node("Valencia", "ES"), locationId: home.id },
+      node("Seúl", "KR", 2),
+      node("Tokio", "JP", 5),
+    ],
   };
-  const currentDay = today("", now),
-    first = t.stages[0].options[0].segments[0].depart.slice(0, 10);
-  if (first < currentDay) {
-    const shift = nights(first, currentDay) + 30;
-    const move = (d) => (d ? addDays(d.slice(0, 10), shift) + d.slice(10) : "");
-    for (const stage of t.stages)
-      for (const o of stage.options) {
-        for (const seg of o.segments) {
-          seg.depart = move(seg.depart);
-          seg.arrive = move(seg.arrive);
-          setOffsets(seg);
-        }
-        for (const h of o.hotels) {
-          h.checkin = move(h.checkin);
-          h.checkout = move(h.checkout);
-        }
-      }
-  }
-  t.selectedId = stage1.id;
-  return t;
-}
-
-export function graphDemoTrip(now = new Date()) {
-  const t = demoTrip(now),
-    original = t.stages[0],
-    edges = [];
-  for (const o of original.options) {
-    if (o.segments.every((s) => s.mode === "flight")) {
-      const a = newStage(
-        original.origin,
-        original.destination,
-        original.originCountry,
-        original.destinationCountry,
-      );
-      const first = o.segments[0],
-        last = o.segments.at(-1);
-      // Fictitious single-ticket price; no separate purchase at the stopover.
-      o.segments = [
-        {
-          ...first,
-          destination: last.destination,
-          destinationCountry: last.destinationCountry,
-          destinationStation: last.destinationStation,
-          arrive: last.arrive,
-          arriveZone: last.arriveZone,
-          arriveOffset: last.arriveOffset,
-          basePrice: o.segments.reduce((sum, s) => sum + s.basePrice, 0),
-          stops: o.segments.slice(0, -1).map((s, i) => ({
-            ...newLayover(),
-            city: s.destination,
-            country: s.destinationCountry,
-            station: s.destinationStation,
-            minutes: gapMinutes(s, o.segments[i + 1]),
-          })),
-        },
-      ];
-      a.options.push(o);
-      edges.push(a);
-      continue;
-    }
-    const cut = o.segments.length - 1,
-      early = o.segments.slice(0, cut),
-      late = o.segments.slice(cut),
-      mid = early.at(-1);
-    const a = newStage(
-      original.origin,
-      mid.destination,
-      original.originCountry,
-      mid.destinationCountry,
-    );
-    const b = newStage(
-      mid.destination,
-      original.destination,
-      mid.destinationCountry,
-      original.destinationCountry,
-    );
-    const first = newOption(o.name + " · primer enlace"),
-      last = newOption(o.name + " · llegada a Seúl");
-    first.segments = early;
-    last.segments = late;
-    last.hotels = o.hotels;
-    last.extraPrice = o.extraPrice;
-    last.notes = o.notes;
-    last.url = o.url;
-    a.options.push(first);
-    b.options.push(last);
-    edges.push(a, b);
-  }
-  t.stages = [...edges, ...t.stages.slice(1)];
-  t.selectedId = edges[0].id;
-  return t;
+  return syncTrip(t);
 }

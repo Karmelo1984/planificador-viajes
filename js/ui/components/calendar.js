@@ -87,7 +87,7 @@ export function calendarField(
     "</div>" +
     '<div class="calendar-popover" id="cal-' +
     name +
-    '" role="dialog" aria-label="' +
+    '" role="dialog" data-tip="ui.calendar" aria-label="' +
     esc(label) +
     '" hidden></div>' +
     (hint ? "<small>" + esc(hint) + "</small>" : "") +

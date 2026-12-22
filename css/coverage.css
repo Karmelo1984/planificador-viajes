@@ -1,10 +1,3 @@
-.route-country {
-  display: block;
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 11px;
-}
-
 .coverage-panel {
   padding: 16px 18px;
   margin: 0 0 16px;
@@ -25,19 +18,20 @@
 }
 
 .coverage-leg {
+  display: grid;
+  gap: 4px;
+  text-align: left;
   border: 1px solid var(--border);
   border-radius: 9px;
-  padding: 12px;
+  padding: 10px 12px;
   background: var(--surface2);
+  color: var(--text);
   min-width: 0;
 }
 
-.coverage-leg.covered {
-  border-left: 3px solid var(--accent);
-}
-
-.coverage-leg.missing {
-  border-left: 3px solid var(--danger);
+.coverage-leg[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .coverage-leg-heading {
@@ -50,10 +44,6 @@
 
 .coverage-leg-heading strong {
   overflow-wrap: anywhere;
-}
-
-.coverage-hint {
-  margin-top: 5px;
 }
 
 .route-config {
@@ -89,10 +79,6 @@
 
   .coverage-heading {
     flex-wrap: wrap;
-  }
-
-  .route-country {
-    font-size: 10px;
   }
 
   .route-stop-form {

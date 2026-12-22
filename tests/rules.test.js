@@ -2,10 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../js/domain/index.js";
+import { cityTrip } from "./helpers.js";
 
 const fixedNow = new Date("2026-12-20T12:00:00Z");
-const demo = () => M.demoTrip(fixedNow);
-const option = (t) => t.stages[0].options[0];
+const demo = () => cityTrip();
+const option = (t) => t.connections[0].options[0];
 
 for (const [name, set] of [
   ["salida", (t) => (option(t).segments[0].depart = "2027-02-30T10:00")],
@@ -45,7 +46,10 @@ test("una propiedad heredada introducida en un JSON actual no altera el coste", 
     s = option(t).segments[0],
     before = M.segmentCost(s, 2).total;
   s.bagFee = 999;
-  assert.equal(M.segmentCost(M.validateTrip(t).stages[0].options[0].segments[0], 2).total, before);
+  assert.equal(
+    M.segmentCost(M.validateTrip(t).connections[0].options[0].segments[0], 2).total,
+    before,
+  );
 });
 
 test("suma sin errores de precisión y respeta los decimales de cada moneda", () => {

@@ -1,16 +1,3 @@
-.editor-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.options-list {
-  padding: 15px 20px;
-  display: grid;
-  gap: 15px;
-}
-
 .option-card {
   border: 1px solid var(--border);
   border-radius: 11px;
@@ -257,11 +244,6 @@
     gap: 4px;
   }
 
-  .options-list {
-    padding: 12px;
-    gap: 12px;
-  }
-
   .option-header,
   .option-metrics {
     padding: 11px;
@@ -269,10 +251,6 @@
 
   .option-body {
     padding: 0 11px;
-  }
-
-  .editor-title {
-    font-size: 15px;
   }
 
   .option-price strong {

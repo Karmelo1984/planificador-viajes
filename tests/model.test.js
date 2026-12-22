@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../js/domain/index.js";
+import { cityTrip } from "./helpers.js";
 const fixedNow = new Date("2026-12-20T12:00:00Z");
 
 test("el ejemplo contiene 12 combinaciones completas y el coste incluye hoteles", () => {
-  const trip = M.validateTrip(M.demoTrip(fixedNow)),
+  const trip = M.validateTrip(cityTrip()),
     result = M.combine(trip, fixedNow);
   assert.equal(result.potential, 12);
   assert.equal(result.results.length, 12);
@@ -56,10 +57,10 @@ test("el coste por habitación y noche calcula todas las habitaciones", () => {
   assert.equal(M.hotelCost(h), 80);
 });
 test("los costes incompletos quedan fuera de los totales comparables", () => {
-  const t = M.demoTrip(fixedNow);
-  t.stages[0].options[0].segments[0].basePrice = null;
+  const t = cityTrip();
+  t.connections[0].options[0].segments[0].basePrice = null;
   const r = M.combine(t, fixedNow).results.filter(
-    (v) => v.choices[0].option === t.stages[0].options[0],
+    (v) => v.choices[0].option === t.connections[0].options[0],
   );
   assert.ok(r.every((v) => v.total === null && v.knownCost > 0));
   assert.equal(
@@ -68,8 +69,8 @@ test("los costes incompletos quedan fuera de los totales comparables", () => {
   );
 });
 test("descarta colisiones de fechas y conserva el recuento exacto", () => {
-  const t = M.demoTrip(fixedNow);
-  const s = t.stages[1].options[0].segments[0];
+  const t = cityTrip();
+  const s = t.connections[1].options[0].segments[0];
   s.depart = "2027-02-18T09:00";
   s.arrive = "2027-02-18T11:30";
   const r = M.combine(t, fixedNow);
@@ -77,51 +78,50 @@ test("descarta colisiones de fechas y conserva el recuento exacto", () => {
   assert.equal(r.rejected, 6);
 });
 test("descarta estancias mínimas incumplidas", () => {
-  const t = M.demoTrip(fixedNow);
+  const t = cityTrip();
   t.route.stops[1].minNights = 4;
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 0);
   assert.equal(r.rejected, 12);
 });
 test("descarta el hotel que excede la estancia en destino", () => {
-  const t = M.demoTrip(fixedNow);
-  t.stages[0].options[0].hotels[0].checkout = "2027-02-23";
+  const t = cityTrip();
+  t.connections[0].options[0].hotels[0].checkout = "2027-02-23";
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 6);
   assert.equal(r.rejected, 6);
 });
 test("detecta transbordos temporalmente incompatibles", () => {
-  const t = M.demoTrip(fixedNow);
-  const o = t.stages[0].options[0];
+  const t = cityTrip();
+  const o = t.connections[0].options[0];
   o.segments[1].depart = "2027-02-18T17:00";
   assert.equal(M.calculateOption(o, t, fixedNow).invalid, true);
   assert.equal(M.combine(t, fixedNow).results.length, 6);
 });
-test("solo combina alternativas que cubren la etapa obligatoria", () => {
-  const t = M.demoTrip(fixedNow);
-  const o = t.stages[0].options[0];
-  o.segments.at(-1).destination = "Busan";
-  assert.equal(M.coversStage(t.stages[0], o), false);
-  assert.equal(M.combine(t, fixedNow).results.length, 6);
+test("la ubicación manda sobre los extremos de cualquier opción", () => {
+  const t = cityTrip(),
+    last = t.connections[0].options[0].segments.at(-1);
+  last.destination = "Busan";
+  assert.equal(M.validateTrip(t).connections[0].options[0].segments.at(-1).destination, "Seúl");
 });
 test("distingue horarios incompletos y no los declara comprobados", () => {
-  const t = M.demoTrip(fixedNow);
-  t.stages[0].options[0].segments[0].depart = "";
+  const t = cityTrip();
+  t.connections[0].options[0].segments[0].depart = "";
   const result = M.combine(t, fixedNow);
   assert.equal(result.results.length, 12);
   assert.equal(result.results.filter((r) => r.uncertain).length, 6);
 });
 test("rechaza datos importados mal formados", () => {
-  const t = M.demoTrip(fixedNow);
+  const t = cityTrip();
   t.travelers = -1;
   assert.throws(() => M.validateTrip(t));
-  const other = M.demoTrip(fixedNow);
-  other.stages[1].id = other.stages[0].id;
+  const other = cityTrip();
+  other.connections[1].id = other.connections[0].id;
   assert.throws(() => M.validateTrip(other));
 });
 test("no devuelve una selección parcial si supera el límite combinatorio", () => {
-  const t = M.demoTrip(fixedNow);
-  for (const stage of t.stages) {
+  const t = cityTrip();
+  for (const stage of t.connections) {
     const source = stage.options[0];
     stage.options = Array.from({ length: 28 }, () => ({ ...source, id: M.uid() }));
   }
@@ -131,8 +131,8 @@ test("no devuelve una selección parcial si supera el límite combinatorio", () 
   assert.match(r.reason, /Reduce/);
 });
 test("respeta el margen mínimo de transbordo configurable", () => {
-  const t = M.demoTrip(fixedNow);
-  t.stages[0].options[0].minConnection = 181;
+  const t = cityTrip();
+  t.connections[0].options[0].minConnection = 181;
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 6);
   assert.equal(r.rejected, 6);
@@ -154,15 +154,26 @@ test("amplía tipos de transporte, límites de equipaje y precio de suplemento p
   assert.equal(M.MODES.trolleybus, "Trolebús");
 });
 test("los enlaces extensos se conservan y los esquemas no seguros se rechazan", () => {
-  const t = M.demoTrip(fixedNow),
-    o = t.stages[0].options[0];
+  const t = cityTrip(),
+    o = t.connections[0].options[0];
   o.url = "https://example.test/search?q=" + "a".repeat(4096);
-  assert.equal(M.validateTrip(JSON.parse(JSON.stringify(t))).stages[0].options[0].url, o.url);
+  assert.equal(M.validateTrip(JSON.parse(JSON.stringify(t))).connections[0].options[0].url, o.url);
   o.url = "javascript:alert(1)";
   assert.throws(() => M.validateTrip(t));
 });
+function place(trip, city, country, zone) {
+  let l = trip.locations.find((x) => x.city === city && x.country === country);
+  if (!l) {
+    l = M.newLocation(city, city, country, "other", zone || M.GEO.cityZone(country, city));
+    l.provisional = true;
+    trip.locations.push(l);
+  }
+  return l;
+}
 function edge(trip, from, fc, to, tc, depart, arrive, price, zoneA, zoneB) {
-  const stage = M.newStage(from, to, fc, tc),
+  const a = place(trip, from, fc, zoneA),
+    b = place(trip, to, tc, zoneB),
+    connection = M.newConnection(a.id, b.id),
     option = M.newOption(from + " a " + to),
     seg = M.newSegment();
   Object.assign(seg, {
@@ -172,14 +183,14 @@ function edge(trip, from, fc, to, tc, depart, arrive, price, zoneA, zoneB) {
     destinationCountry: tc,
     depart,
     arrive,
-    departZone: zoneA || M.GEO.cityZone(fc, from),
-    arriveZone: zoneB || M.GEO.cityZone(tc, to),
+    departZone: a.zone,
+    arriveZone: b.zone,
     basePrice: price,
   });
   option.segments.push(seg);
-  stage.options.push(option);
-  trip.stages.push(stage);
-  return stage;
+  connection.options.push(option);
+  trip.connections.push(connection);
+  return connection;
 }
 function graphTrip(
   kind = "oneway",
@@ -198,8 +209,8 @@ test("detecta la conexión pendiente Valencia → Madrid sin inventar cobertura 
   const c = M.coverage(t);
   assert.equal(c.covered, 0);
   assert.equal(c.total, 1);
-  assert.equal(c.legs[0].suggestions[0].from.city, "Valencia");
-  assert.equal(c.legs[0].suggestions[0].to.city, "Madrid");
+  assert.equal(c.legs[0].suggestion.from.city, "Valencia");
+  assert.equal(c.legs[0].suggestion.to.city, "Madrid");
   assert.equal(M.combine(t, fixedNow).results.length, 0);
 });
 test("encuentra caminos dirigidos por Madrid o Zúrich, suma pesos y ordena distinto por tiempo y precio", () => {
@@ -210,11 +221,11 @@ test("encuentra caminos dirigidos por Madrid o Zúrich, suma pesos y ordena dist
   edge(t, "Valencia", "ES", "Zúrich", "CH", "2027-05-05T06:00", "2027-05-05T09:00", 40);
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 2);
-  assert.equal(r.coverage.legs[0].pathCount, 2);
+  assert.equal(r.coverage.legs[0].routeCount, 2);
   const cheapest = M.rank(r.results, "price")[0],
     fastest = M.rank(r.results, "duration")[0];
   assert.equal(cheapest.total, 340);
-  assert.equal(cheapest.choices[0].stage.destination, "Zúrich");
+  assert.equal(cheapest.choices[0].target.city, "Zúrich");
   assert.equal(fastest.total, 400);
   assert.equal(fastest.duration, 1035);
   assert.equal(fastest.transfers[0].wait, 75);
@@ -292,9 +303,9 @@ test("calcula horario de verano, países con varias zonas y cambios de fecha usa
   assert.equal(M.segmentDuration(s), 480);
 });
 test("demo de grafo ofrece 12 combinaciones con el mismo presupuesto que la reserva agrupada", () => {
-  const trip = M.validateTrip(M.graphDemoTrip(fixedNow)),
+  const trip = M.validateTrip(cityTrip("v2-graph")),
     r = M.combine(trip, fixedNow);
-  assert.equal(trip.stages.length, 5);
+  assert.equal(trip.connections.length, 5);
   assert.equal(r.results.length, 12);
   assert.equal(M.rank(r.results, "price")[0].total, 3455);
 });
@@ -306,7 +317,7 @@ test("las rutas simples evitan ciclos y rechazan una reserva con salto de ciudad
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 1);
   assert.deepEqual(
-    r.results[0].choices.map((c) => c.stage.destination),
+    r.results[0].choices.map((c) => c.target.city),
     ["Madrid", "Seúl"],
   );
   const bad = graphTrip(),
@@ -486,7 +497,7 @@ test("el comparador comprueba también escalas desglosadas con fechas locales an
   assert.equal(M.combine(t, fixedNow).results.length, 0);
   // Old/imported entries remain recoverable, but do not participate.
   const loaded = M.validateTrip(JSON.parse(JSON.stringify(t)));
-  assert.equal(loaded.stages[0].options[0].segments[0].arrive, "2027-05-09T12:00");
+  assert.equal(loaded.connections[0].options[0].segments[0].arrive, "2027-05-09T12:00");
   assert.equal(M.combine(loaded, fixedNow).results.length, 0);
 });
 test("los hoteles deben estar íntegramente dentro del intervalo, incluso el último alojamiento", () => {
@@ -612,8 +623,8 @@ test("los tipos requeridos exclusivamente por el grupo también se muestran y ve
   assert.equal(M.segmentCost(s, 5).fee, 35);
 });
 test("las escalas estructuradas no crean aristas y su hotel se suma exactamente una vez", () => {
-  const t = M.graphDemoTrip(fixedNow),
-    o = t.stages[0].options[0],
+  const t = cityTrip("v2-graph"),
+    o = t.connections[0].options[0],
     s = o.segments[0],
     stop = s.stops[0];
   const before = M.calculateOption(o, t, fixedNow);
@@ -635,14 +646,14 @@ test("las escalas estructuradas no crean aristas y su hotel se suma exactamente 
   assert.equal(after.layoverCount, 1);
   assert.equal(M.coverage(t).covered, 3);
   assert.equal(
-    M.validateTrip(JSON.parse(JSON.stringify(t))).stages[0].options[0].segments[0].stops[0].hotel
-      .price,
+    M.validateTrip(JSON.parse(JSON.stringify(t))).connections[0].options[0].segments[0].stops[0]
+      .hotel.price,
     60,
   );
 });
 test("rechaza escalas más largas que el trayecto y hoteles fuera de la ventana local", () => {
-  const t = M.graphDemoTrip(fixedNow),
-    o = t.stages[0].options[0],
+  const t = cityTrip("v2-graph"),
+    o = t.connections[0].options[0],
     s = o.segments[0],
     stop = s.stops[0];
   stop.minutes = M.segmentDuration(s);

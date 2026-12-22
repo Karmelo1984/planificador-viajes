@@ -1,17 +1,19 @@
 /** Eventos del diálogo y sus formularios. */
 import { MAX_PIECE_PRICES } from "../../constants/limits.js";
 import { $ } from "../utils/dom.js";
-import { closeDialog, discardDialogState } from "../components/dialog.js";
+import { closeDialog, discardDialogState, refreshDialogFields } from "../components/dialog.js";
+import { focusField, invalidSummary, validateForm } from "../components/validation.js";
 import { renderCalendar, closeCalendar } from "../components/calendar.js";
 import { date } from "../utils/format.js";
 import { refreshDraft } from "../forms/option/draft.js";
 import { captureOptionDraft } from "../forms/option/draft-data.js";
 import { captureTripDraft, redrawTripDraft, routePreview } from "../forms/trip.js";
+import { toggleNewLocation } from "../forms/connection.js";
 import { hotelBounds, tripConfigBounds } from "../utils/bounds.js";
 import { bagCard, bagFromRaw } from "../forms/option/baggage.js";
 import { changed } from "../state/store.js";
 import { state } from "../state/state.js";
-import { scaleHotelBounds, temporalControls } from "../forms/temporal.js";
+import { locationZone, scaleHotelBounds, temporalControls } from "../forms/temporal.js";
 import { redrawOption, refreshLive } from "../forms/option/markup.js";
 import * as M from "../../domain/index.js";
 /** Escribe en un campo de fecha la elegida en el calendario y recalcula lo que depende de ella. */
@@ -34,7 +36,10 @@ export function updateCalendarValue(name, day) {
 export function bindDialog() {
   $("close-dialog").onclick = closeDialog;
   $("cancel-dialog").onclick = closeDialog;
-  $("dialog").addEventListener("close", discardDialogState);
+  // El evento llega tarde: si ya hay otro formulario abierto, su borrador se respeta.
+  $("dialog").addEventListener("close", () => {
+    if (!$("dialog").open) discardDialogState();
+  });
   $("dialog").addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.activeCalendar) {
       e.preventDefault();
@@ -77,20 +82,28 @@ export function bindDialog() {
       refreshDraft("draft-tab", { tab: tabs[j] });
     }
   });
-  $("dialog-form").addEventListener(
-    "invalid",
-    (e) => {
-      const panel = e.target.closest?.("details");
-      if (panel) panel.open = true;
-    },
-    true,
-  );
   $("dialog-body").addEventListener("change", (e) => {
     const name = e.target.name || "";
     if (state.optionDraft && name === "activeSegment") {
       refreshDraft("draft-select", { key: e.target.value });
       return;
     }
+    if (state.optionDraft && name === "scheduleType") {
+      refreshDraft("draft-schedule");
+      return;
+    }
+    if (
+      state.optionDraft &&
+      ["modality", "returnOption", "standalone", "partnerStandalone"].includes(name)
+    )
+      refreshDraft("draft-modality", { focus: name });
+    if (state.optionDraft && (name === "retFrom" || name === "retTo"))
+      refreshDraft("draft-endpoint", { focus: name });
+    if (name === "from" || name === "to") toggleNewLocation(name, e.target.value);
+    refreshDialogFields();
+    const place = name.match(/^(|from-|to-|ret-from-|ret-to-)(city|country)$/);
+    if (place) locationZone(place[1]);
+    if (state.tripDraft && /^r\d+-locationId$/.test(name)) redrawTripDraft();
     if (state.optionDraft && e.target.dataset?.clock) {
       const field = e.target.dataset.clock,
         input = $("f-" + field);
@@ -152,6 +165,7 @@ export function bindDialog() {
   });
   $("dialog-body").addEventListener("input", (e) => {
     const name = e.target.name || "";
+    refreshDialogFields();
     if (state.optionDraft) refreshLive();
     const datetime = name.match(/^(t\d+)-(depart|arrive)$/);
     if (datetime && state.optionDraft) {
@@ -167,22 +181,25 @@ export function bindDialog() {
   $("dialog-form").onsubmit = (e) => {
     e.preventDefault();
     try {
-      if (state.optionDraft && e.target.querySelectorAll) {
-        const invalid = [...e.target.querySelectorAll("input,select,textarea")].find(
-          (el) => !el.disabled && !el.hidden && !el.checkValidity(),
-        );
-        if (invalid) {
-          captureOptionDraft(new FormData(e.target));
-          const pane = invalid.closest(".option-pane"),
-            segment = invalid.closest(".segment-pane"),
-            id = invalid.id;
+      state.dialogAttempted = true;
+      if (state.optionDraft) captureOptionDraft(new FormData(e.target));
+      const verdict = validateForm(
+        $("dialog-body"),
+        state.dialogCheck?.(new FormData(e.target)) ?? {},
+      );
+      if (!verdict.ok) {
+        const first = verdict.first;
+        if (state.optionDraft) {
+          // El campo puede estar en otro apartado o trayecto: se muestra antes de enfocarlo.
+          const pane = first.closest?.(".option-pane"),
+            segment = first.closest?.(".segment-pane"),
+            id = first.id;
           if (pane) state.optionDraft.tab = pane.id.replace("option-pane-", "");
           if (segment) state.optionDraft.openKey = segment.dataset.segment;
-          const label = invalid.labels?.[0]?.textContent || "Campo";
           redrawOption();
-          $(id)?.focus?.();
-          throw Error(label + ": " + invalid.validationMessage);
+          focusField($(id));
         }
+        throw Error(invalidSummary(verdict.count));
       }
       if (state.modalSave && state.modalSave(new FormData(e.target)) !== false) {
         closeDialog();

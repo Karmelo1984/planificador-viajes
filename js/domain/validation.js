@@ -1,13 +1,16 @@
 /** Validación del modelo actual (frontera de confianza). Lo antiguo se migra antes. */
 import {
+  MAX_CONNECTIONS,
   MAX_HOTELS_PER_OPTION,
-  MAX_OPTIONS_PER_STAGE,
+  MAX_LOCATIONS,
+  MAX_OFFERS,
+  MAX_OPTIONS_PER_CONNECTION,
   MAX_SEGMENTS_PER_OPTION,
   MAX_STOPS_PER_SEGMENT,
   MAX_TRAVELERS,
   MAX_URL_LENGTH,
 } from "../constants/limits.js";
-import { MODES } from "../constants/transport.js";
+import { LOCATION_TYPES, MODES, SCHEDULE_TYPES, WEEKDAYS } from "../constants/transport.js";
 import { BAGS } from "../constants/baggage.js";
 import { CURRENCIES } from "../constants/money.js";
 import { offsetMinutes, validDay, validLocal, zoneFor } from "./time.js";
@@ -16,7 +19,8 @@ import { allHotels } from "./stops.js";
 import { isHttpUrl } from "./utils.js";
 import { bagValid } from "./baggage.js";
 import { price } from "./money.js";
-import { newBag, SCHEMA_VERSION } from "./factories.js";
+import { newBag, newSchedule, SCHEMA_VERSION } from "./factories.js";
+import { syncTrip } from "./sync.js";
 
 const onlyKeys = (value, model) => Object.keys(value).every((k) => Object.hasOwn(model, k));
 
@@ -60,11 +64,25 @@ export function validateTrip(data) {
     !Object.keys(BAGS).every(
       (k) => qty(data.groupRequirements[k]) && data.groupRequirements[k] !== null,
     ) ||
-    !Array.isArray(data.stages) ||
-    data.stages.length > 50 ||
+    !Array.isArray(data.locations) ||
+    data.locations.length > MAX_LOCATIONS ||
+    !Array.isArray(data.connections) ||
+    data.connections.length > MAX_CONNECTIONS ||
+    !Array.isArray(data.offers) ||
+    data.offers.length > MAX_OFFERS ||
+    !data.layout ||
+    typeof data.layout !== "object" ||
+    !Object.values(data.layout).every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) ||
     !["price", "duration", "baggage", "nights"].includes(data.sort)
   )
     throw new Error("Formato de viaje o versión de esquema no válidos.");
+  // Solo se conservan las coordenadas y la marca manual: nada más llega al dibujo del grafo.
+  data.layout = Object.fromEntries(
+    Object.entries(data.layout).map(([k, p]) => [
+      k,
+      p.manual === true ? { x: p.x, y: p.y, manual: true } : { x: p.x, y: p.y },
+    ]),
+  );
   const route = data.route;
   if (
     !route ||
@@ -78,7 +96,8 @@ export function validateTrip(data) {
         country(x.country) &&
         Number.isInteger(x.minNights) &&
         x.minNights >= 0 &&
-        x.minNights <= 365,
+        x.minNights <= 365 &&
+        str(x.locationId ?? "", 200),
     ) ||
     !day(route.earliestDate) ||
     !day(route.latestDate) ||
@@ -88,18 +107,59 @@ export function validateTrip(data) {
     route.minConnection > 1440
   )
     throw new Error("Configuración de ruta no válida.");
-  for (const s of data.stages) {
+  const locations = new Set();
+  for (const l of data.locations) {
+    if (
+      !l ||
+      !id(l.id) ||
+      !named(l.name) ||
+      !str(l.city, 150) ||
+      !country(l.country) ||
+      !zone(l.zone, l.country) ||
+      !Object.hasOwn(LOCATION_TYPES, l.type) ||
+      !str(l.notes) ||
+      typeof l.provisional !== "boolean" ||
+      (!l.provisional && (!l.city.trim() || !l.country))
+    )
+      throw new Error("Ubicación no válida.");
+    locations.add(l.id);
+  }
+  if (route.stops.some((x) => x.locationId && !locations.has(x.locationId)))
+    throw new Error("Un destino obligatorio apunta a una ubicación inexistente.");
+  const pairs = new Set();
+  for (const s of data.connections) {
+    const pair = s && s.fromId + ">" + s.toId;
     if (
       !s ||
       !id(s.id) ||
-      !named(s.origin) ||
-      !named(s.destination) ||
-      !country(s.originCountry) ||
-      !country(s.destinationCountry) ||
+      !locations.has(s.fromId) ||
+      !locations.has(s.toId) ||
+      s.fromId === s.toId ||
+      pairs.has(pair) ||
       !Array.isArray(s.options) ||
-      s.options.length > MAX_OPTIONS_PER_STAGE
+      s.options.length > MAX_OPTIONS_PER_CONNECTION
     )
-      throw new Error("Etapa no válida.");
+      throw new Error("Conexión no válida.");
+    pairs.add(pair);
+    if (!s.options.every((o) => o && Array.isArray(o.segments) && o.segments.every(Boolean)))
+      throw new Error("Opción no válida.");
+  }
+  syncTrip(data);
+  const time = (v) => v === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+    minutes = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 600000);
+  const schedule = (x) =>
+    !!x &&
+    onlyKeys(x, newSchedule()) &&
+    Object.hasOwn(SCHEDULE_TYPES, x.type) &&
+    Array.isArray(x.days) &&
+    x.days.every((d) => Object.hasOwn(WEEKDAYS, d) && Number.isInteger(d)) &&
+    time(x.from) &&
+    time(x.to) &&
+    minutes(x.frequency) &&
+    minutes(x.duration) &&
+    x.duration !== 0 &&
+    minutes(x.wait);
+  for (const s of data.connections) {
     for (const o of s.options) {
       if (
         !o ||
@@ -107,10 +167,15 @@ export function validateTrip(data) {
         !named(o.name) ||
         !str(o.notes) ||
         !link(o.url) ||
+        typeof o.standalone !== "boolean" ||
         !money(o.extraPrice) ||
         !Number.isInteger(o.minConnection) ||
         o.minConnection < 0 ||
         o.minConnection > 1440 ||
+        !schedule(o.schedule) ||
+        !Number.isInteger(o.boardingMargin) ||
+        o.boardingMargin < 0 ||
+        o.boardingMargin > 1440 ||
         !Array.isArray(o.segments) ||
         o.segments.length > MAX_SEGMENTS_PER_OPTION ||
         !Array.isArray(o.hotels) ||
@@ -204,7 +269,22 @@ export function validateTrip(data) {
       }
     }
   }
-  data.selectedId =
-    data.stages.find((s) => s.id === data.selectedId)?.id ?? data.stages[0]?.id ?? null;
+  const optionIds = new Set(data.connections.flatMap((c) => c.options.map((o) => o.id)));
+  for (const offer of data.offers) {
+    if (
+      !offer ||
+      !id(offer.id) ||
+      !Array.isArray(offer.optionIds) ||
+      offer.optionIds.length < 2 ||
+      new Set(offer.optionIds).size !== offer.optionIds.length ||
+      !offer.optionIds.every((x) => optionIds.has(x)) ||
+      typeof offer.price !== "number" ||
+      !money(offer.price) ||
+      !["person", "group"].includes(offer.priceBasis) ||
+      !link(offer.url) ||
+      !str(offer.notes)
+    )
+      throw new Error("Oferta comercial no válida.");
+  }
   return data;
 }

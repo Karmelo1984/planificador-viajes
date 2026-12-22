@@ -1,4 +1,4 @@
-/** Comparación de ciudades y ruta obligatoria. */
+/** Ubicaciones, ciudades y ruta obligatoria. */
 import { GEO } from "./countries.js";
 import { normalize } from "./utils.js";
 
@@ -9,45 +9,34 @@ export const knownCountry = (code) =>
 
 export const nodeKey = (city, country) => String(country || "") + "|" + normalize(city);
 
+/** Clave para avisar de posibles duplicados del catálogo; nunca fusiona nada. */
+export const locationKey = (l) => nodeKey(l.city, l.country) + "|" + normalize(l.name);
+
 export const node = (city, country, minNights = 0) => ({ city, country, minNights });
+
+export const locationById = (trip, id) => trip.locations.find((l) => l.id === id);
+
+/** ¿La ubicación cubre la parada obligatoria? Por id si se concretó; si no, por ciudad y país. */
+export const matchesStop = (location, stop) =>
+  stop.locationId
+    ? location.id === stop.locationId
+    : nodeKey(location.city, location.country) === nodeKey(stop.city, stop.country);
+
+const stopKey = (stop) => stop.locationId || nodeKey(stop.city, stop.country);
 
 export const routeReady = (route) =>
   !!route &&
   Array.isArray(route.stops) &&
   route.stops.length >= 2 &&
   route.stops.every((x) => x.city.trim() && knownCountry(x.country)) &&
-  route.stops.every(
-    (x, i) =>
-      !i ||
-      nodeKey(x.city, x.country) !== nodeKey(route.stops[i - 1].city, route.stops[i - 1].country),
-  ) &&
-  (route.kind !== "roundtrip" ||
-    nodeKey(route.stops[0].city, route.stops[0].country) !==
-      nodeKey(route.stops.at(-1).city, route.stops.at(-1).country));
+  route.stops.every((x, i) => !i || stopKey(x) !== stopKey(route.stops[i - 1])) &&
+  (route.kind !== "roundtrip" || stopKey(route.stops[0]) !== stopKey(route.stops.at(-1)));
 
 export function requiredStops(route) {
   if (!routeReady(route)) return [];
   return route.kind === "roundtrip"
     ? [...route.stops, { ...route.stops[0], minNights: 0 }]
     : route.stops;
-}
-
-const endpointMatches = (country, city, segmentCountry, segmentCity) =>
-  (!country || country === segmentCountry) && samePlace(city, segmentCity);
-
-export function coversStage(stage, option) {
-  const first = option.segments[0],
-    last = option.segments.at(-1);
-  if (!first || !last) return false;
-  return (
-    endpointMatches(stage.originCountry, stage.origin, first.originCountry, first.origin) &&
-    endpointMatches(
-      stage.destinationCountry,
-      stage.destination,
-      last.destinationCountry,
-      last.destination,
-    )
-  );
 }
 
 /** El siguiente trayecto sale de la ciudad a la que llega el anterior. */
@@ -63,7 +52,7 @@ export function stationStatus(prev, next) {
   return samePlace(prev.destinationStation, next.originStation) ? "same" : "transfer";
 }
 
-/** Estado de una conexión; «incompatible» si cambia de ciudad o no llega a tiempo. */
+/** Estado de un transbordo interno; «incompatible» si cambia de ciudad o no llega a tiempo. */
 export const connectionStatus = (prev, next, wait, minimum) =>
   !sameCity(prev, next) || (wait !== null && wait < minimum)
     ? "incompatible"

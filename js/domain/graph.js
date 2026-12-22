@@ -1,61 +1,56 @@
-/** Grafo de conexiones: cobertura de la ruta, combinaciones y ordenación. */
+/** Multigrafo de ubicaciones: cobertura de la ruta, combinaciones y ordenación. */
 import { MAX_COMBINATIONS, MAX_EVALUATED_EDGES, MAX_SEARCH_STEPS } from "../constants/limits.js";
 import { sumMoney } from "./money.js";
-import {
-  coversStage,
-  knownCountry,
-  node,
-  nodeKey,
-  requiredStops,
-  routeReady,
-  stationStatus,
-} from "./places.js";
+import { matchesStop, nodeKey, requiredStops, routeReady } from "./places.js";
 import { gapMinutes, nights } from "./time.js";
 import { calculateOption } from "./costs.js";
+import { priceItinerary } from "./offers.js";
+import { isFlexible, scheduleChoices, waitEstimate } from "./schedule.js";
 
 function optionConnected(o) {
-  return o.segments.every(
-    (seg, i) =>
-      !i ||
-      nodeKey(o.segments[i - 1].destination, o.segments[i - 1].destinationCountry) ===
-        nodeKey(seg.origin, seg.originCountry),
+  return (
+    o.segments.length > 0 &&
+    o.segments.every(
+      (seg, i) =>
+        !i ||
+        nodeKey(o.segments[i - 1].destination, o.segments[i - 1].destinationCountry) ===
+          nodeKey(seg.origin, seg.originCountry),
+    )
   );
 }
 
-function graph(trip, withWeights = false, now = new Date()) {
+/** Cada opción es una arista independiente entre dos ubicaciones. */
+function graph(trip, now) {
   const out = new Map(),
     rev = new Map(),
-    nodes = new Map();
+    nodes = new Map(trip.locations.map((l) => [l.id, l]));
   const add = (map, k, v) => {
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(v);
   };
-  for (const stop of requiredStops(trip.route)) nodes.set(nodeKey(stop.city, stop.country), stop);
-  for (const stage of trip.stages) {
-    if (!knownCountry(stage.originCountry) || !knownCountry(stage.destinationCountry)) continue;
-    const from = nodeKey(stage.origin, stage.originCountry),
-      to = nodeKey(stage.destination, stage.destinationCountry);
-    if (from === to) continue;
-    nodes.set(from, node(stage.origin, stage.originCountry));
-    nodes.set(to, node(stage.destination, stage.destinationCountry));
-    for (const option of stage.options.filter((o) => coversStage(stage, o) && optionConnected(o))) {
+  for (const connection of trip.connections) {
+    const origin = nodes.get(connection.fromId),
+      target = nodes.get(connection.toId);
+    if (!origin || !target || origin === target) continue;
+    for (const option of connection.options.filter(optionConnected)) {
       const edge = {
-        from,
-        to,
-        stage,
-        option,
-        ...(withWeights ? calculateOption(option, trip, now) : {}),
+        from: origin.id,
+        to: target.id,
+        origin,
+        target,
+        connection,
+        ...calculateOption(option, trip, now),
       };
-      add(out, from, edge);
-      add(rev, to, edge);
+      add(out, edge.from, edge);
+      add(rev, edge.to, edge);
     }
   }
   return { out, rev, nodes };
 }
 
-function reachable(g, start, reverse = false) {
-  const seen = new Set([start]),
-    queue = [start],
+function reachable(g, starts, reverse = false) {
+  const seen = new Set(starts),
+    queue = [...seen],
     map = reverse ? g.rev : g.out;
   for (let i = 0; i < queue.length; i++)
     for (const e of map.get(queue[i]) || []) {
@@ -68,42 +63,28 @@ function reachable(g, start, reverse = false) {
   return seen;
 }
 
-/** Qué tramos obligatorios tienen un camino dirigido, sin mirar horarios. */
-export function coverage(trip) {
-  const stops = requiredStops(trip.route),
-    g = graph(trip),
-    legs = [];
-  for (let i = 1; i < stops.length; i++) {
-    const from = stops[i - 1],
-      to = stops[i],
-      a = nodeKey(from.city, from.country),
-      b = nodeKey(to.city, to.country);
-    const forward = reachable(g, a),
-      back = reachable(g, b, true),
-      covered = forward.has(b);
-    const suggestions = [];
-    if (!covered) {
-      const exits = [...forward].reverse(),
-        entries = [...back].filter((k) => k !== b);
-      for (const x of exits)
-        for (const y of entries) {
-          if (x === y || suggestions.length >= 3) continue;
-          suggestions.push({ from: g.nodes.get(x) || from, to: g.nodes.get(y) || to });
-        }
-      if (!suggestions.length) suggestions.push({ from, to });
-    }
-    legs.push({ from, to, covered, suggestions });
-  }
-  return {
-    configured: routeReady(trip.route),
-    legs,
-    covered: legs.filter((l) => l.covered).length,
-    total: legs.length,
-  };
+const matching = (g, stop) =>
+  [...g.nodes.values()].filter((l) => matchesStop(l, stop)).map((l) => l.id);
+
+/** Sin ubicación concreta se parte del domicilio de esa ciudad; si no hay, de cualquiera. */
+function startNodes(g, stop) {
+  const all = matching(g, stop),
+    homes = all.filter((id) => g.nodes.get(id).type === "home");
+  return homes.length ? homes : all;
 }
 
-function searchPaths(g, start, end, budget) {
-  const back = reachable(g, end, true),
+/** Nodos de partida del viaje configurado. */
+export function startIds(trip) {
+  const [first] = requiredStops(trip.route);
+  if (!first) return [];
+  const nodes = new Map(trip.locations.map((l) => [l.id, l]));
+  return startNodes({ nodes }, first);
+}
+
+/** Caminos simples desde un nodo hasta la primera ubicación que cubra el destino. */
+function searchPaths(g, start, targets, budget) {
+  const back = reachable(g, targets, true),
+    goals = new Set(targets),
     paths = [];
   if (!back.has(start)) return paths;
   const seen = new Set([start]),
@@ -114,7 +95,7 @@ function searchPaths(g, start, end, budget) {
       budget.exceeded = true;
       return;
     }
-    if (k === end) {
+    if (path.length && goals.has(k)) {
       paths.push([...path]);
       if (paths.length > MAX_COMBINATIONS) budget.exceeded = true;
       return;
@@ -133,18 +114,113 @@ function searchPaths(g, start, end, budget) {
   return paths;
 }
 
+/** Un tramo se verifica con un camino de horarios fijos, equipaje y precios completos. */
+function legChecks(paths, trip, stops, now) {
+  const checks = { time: false, baggage: false, cost: false, verified: false };
+  for (const path of paths) {
+    const chosen = scheduleChoices([path], stops, trip.route.minConnection, now);
+    const time = chosen.every((c, i) => {
+        if (c.invalid) return false;
+        if (!i) return true;
+        const wait = gapMinutes(chosen[i - 1].last, c.first);
+        return (
+          wait === null || wait >= Math.max(trip.route.minConnection, c.option.boardingMargin || 0)
+        );
+      }),
+      baggage = chosen.every((c) => !c.insufficient && !c.unknown),
+      cost = chosen.every((c) => c.total !== null);
+    checks.time ||= time;
+    checks.baggage ||= baggage;
+    checks.cost ||= cost;
+    checks.verified ||=
+      time && baggage && cost && chosen.every((c) => !c.estimated && !c.timeUnverified);
+    if (checks.verified) break;
+  }
+  return checks;
+}
+
+/** Enlace que podría completar un tramo: desde lo alcanzable hasta lo que llega al destino. */
+function missingLink(g, forward, targets, from, to) {
+  const goals = new Set(targets),
+    origin = [...forward].at(-1),
+    entry = [...reachable(g, targets, true)].filter((k) => !goals.has(k) && !forward.has(k)).at(-1);
+  return { from: g.nodes.get(origin) || from, to: g.nodes.get(entry) || to };
+}
+
+export const LEG_STATUS = {
+  uncovered: "Sin cubrir",
+  partial: "Parcialmente cubierto",
+  covered: "Cubierto",
+  verified: "Verificado",
+};
+
+/** Estado de cada tramo obligatorio: caminos dirigidos y, aparte, comprobaciones. */
+export function coverage(trip, now = new Date()) {
+  const stops = requiredStops(trip.route),
+    g = graph(trip, now),
+    budget = { steps: 0, exceeded: false },
+    legs = [];
+  let starts = stops.length ? startNodes(g, stops[0]) : [];
+  for (let i = 1; i < stops.length; i++) {
+    const from = stops[i - 1],
+      to = stops[i],
+      targets = matching(g, to),
+      forward = reachable(g, starts),
+      reached = targets.filter((t) => forward.has(t) && !starts.includes(t)),
+      covered = reached.length > 0,
+      paths = [],
+      seen = new Set();
+    if (covered)
+      for (const start of starts)
+        for (const path of searchPaths(g, start, targets, budget)) {
+          paths.push(path);
+          // Rutas físicas distintas: varias opciones de una misma conexión cuentan una vez.
+          seen.add(path.map((e) => e.connection.id).join());
+        }
+    const touched = starts.some((s) => g.out.has(s)) || targets.some((t) => g.rev.has(t)),
+      checks = legChecks(paths, trip, [from, to], now);
+    legs.push({
+      from,
+      to,
+      covered,
+      status: covered
+        ? checks.verified
+          ? "verified"
+          : "covered"
+        : touched
+          ? "partial"
+          : "uncovered",
+      checks,
+      routeCount: seen.size,
+      suggestion: covered ? null : missingLink(g, forward, targets, from, to),
+      connectionIds: [...new Set(paths.flat().map((e) => e.connection.id))],
+      nodeIds: [
+        ...new Set([...starts, ...targets, ...paths.flat().flatMap((e) => [e.from, e.to])]),
+      ],
+    });
+    starts = covered ? reached : targets;
+  }
+  return {
+    configured: routeReady(trip.route),
+    legs,
+    covered: legs.filter((l) => l.covered).length,
+    total: legs.length,
+  };
+}
+
 /** Motivos de descarte de una combinación, con su texto para la interfaz. */
 export const DISCARD_REASONS = {
   dates: "por fechas u horarios",
   connections: "por conexiones",
   stays: "por estancias mínimas",
   lodging: "por alojamiento",
-  repeated: "por repetir una oferta",
+  repeated: "por repetir una opción",
+  commercial: "por condiciones de contratación",
 };
 
 /** Todas las combinaciones válidas que cubren la ruta; nunca devuelve resultados parciales. */
 export function combine(trip, now = new Date()) {
-  const cov = coverage(trip);
+  const cov = coverage(trip, now);
   const failure = (reason, potential = 0, rejected = 0) => ({
     results: [],
     potential,
@@ -158,34 +234,46 @@ export function combine(trip, now = new Date()) {
   if (cov.covered < cov.total)
     return failure("Hay tramos obligatorios sin cubrir. Añade conexiones al grafo.");
   const stops = requiredStops(trip.route),
-    g = graph(trip, true, now),
+    g = graph(trip, now),
     budget = { steps: 0, exceeded: false },
-    legs = [];
-  let potential = 1;
-  for (let i = 1; i < stops.length; i++) {
-    const paths = searchPaths(
-      g,
-      nodeKey(stops[i - 1].city, stops[i - 1].country),
-      nodeKey(stops[i].city, stops[i].country),
-      budget,
+    memo = new Map();
+  const pathsFrom = (i, start) => {
+    const key = i + "|" + start;
+    if (!memo.has(key)) memo.set(key, searchPaths(g, start, matching(g, stops[i + 1]), budget));
+    return memo.get(key);
+  };
+  // Cada tramo empieza donde terminó el anterior: no se salta entre estaciones de una ciudad.
+  const counts = new Map();
+  const count = (i, start) => {
+    if (i === stops.length - 1) return 1;
+    const key = i + "|" + start;
+    if (!counts.has(key)) {
+      let total = 0;
+      for (const path of pathsFrom(i, start)) {
+        total += count(i + 1, path.at(-1).to);
+        if (budget.exceeded) break;
+      }
+      counts.set(key, total);
+    }
+    return counts.get(key);
+  };
+  const starts = startNodes(g, stops[0]),
+    potential = starts.reduce((n, start) => n + count(0, start), 0);
+  if (budget.exceeded || potential > MAX_COMBINATIONS)
+    return failure(
+      "Se ha superado el límite de búsqueda exhaustiva (20.000 combinaciones o 200.000 expansiones). Reduce las conexiones u opciones.",
+      potential,
     );
-    potential *= paths.length;
-    if (budget.exceeded || potential > MAX_COMBINATIONS)
-      return failure(
-        "Se ha superado el límite de búsqueda exhaustiva (20.000 combinaciones o 200.000 expansiones). Reduce las conexiones u opciones.",
-        potential,
-      );
-    cov.legs[i - 1].pathCount = paths.length;
-    legs.push(paths);
-  }
   const results = [],
     discarded = {};
   let rejected = 0,
     evaluatedEdges = 0,
     workLimit = false;
-  function evaluate(paths) {
-    const chosen = paths.flat(),
-      first = chosen[0].first,
+  function evaluate(raw) {
+    const chosen = scheduleChoices(raw, stops, trip.route.minConnection, now);
+    let offset = 0;
+    const paths = raw.map((p) => chosen.slice(offset, (offset += p.length)));
+    const first = chosen[0].first,
       last = chosen.at(-1).last;
     if (new Set(chosen.map((c) => c.option.id)).size !== chosen.length) return "repeated";
     let uncertain = false,
@@ -223,12 +311,11 @@ export function combine(trip, now = new Date()) {
             wait = gapMinutes(previous.last, c.first);
           const stay = nights(previous.last.arrive, c.first.depart),
             minimum = mandatory ? stops[legIndex].minNights : 0;
-          if (wait !== null && wait < trip.route.minConnection) return "connections";
+          const margin = Math.max(trip.route.minConnection, c.option.boardingMargin || 0);
+          if (wait !== null && wait < margin) return "connections";
           if (mandatory && stay !== null && stay < minimum) return "stays";
-          const station = mandatory ? null : stationStatus(previous.last, c.first);
-          // A change in terminal/station is only an unverified connection, not a fictional free transfer.
-          if (wait === null || (mandatory && stay === null) || (!mandatory && station !== "same"))
-            uncertain = true;
+          // Sin horas estimables (todo flexible) no se puede comprobar el enlace.
+          if (wait === null || (mandatory && stay === null)) uncertain = true;
           const prevDate = previous.last.arrive?.slice(0, 10),
             depDate = c.first.depart?.slice(0, 10),
             hotels = previous.option.hotels.filter((h) => h.location === "destination");
@@ -246,12 +333,13 @@ export function combine(trip, now = new Date()) {
           transfers[edgeIndex - 1] = {
             mandatory,
             wait,
-            station,
             nights: mandatory ? stay : null,
-            city: c.stage.origin,
+            place: c.origin.name,
           };
           if (!mandatory) {
-            if (wait === null) known = false;
+            if (wait === null && isFlexible(c.option))
+              legMinutes += waitEstimate(c.option.schedule);
+            else if (wait === null) known = false;
             else legMinutes += wait;
           }
         }
@@ -269,12 +357,13 @@ export function combine(trip, now = new Date()) {
         duration: known ? legMinutes : null,
       });
     }
+    const priced = priceItinerary(trip, chosen);
+    if (!priced) return "commercial";
     const total = (key) =>
         sumMoney(
           chosen.map((c) => c[key]),
           trip.currency,
         ),
-      totalKnown = total("knownCost"),
       span = nights(first.depart, last.arrive);
     return {
       id: chosen.map((c) => c.option.id).join("|"),
@@ -282,8 +371,10 @@ export function combine(trip, now = new Date()) {
       legs: legDetails,
       stays,
       transfers,
-      knownCost: totalKnown,
-      total: chosen.every((c) => c.total !== null) ? totalKnown : null,
+      knownCost: priced.knownCost,
+      // Con una oferta, el total solo es firme si lo son su precio y el resto de importes.
+      total: priced.total,
+      commercial: priced,
       duration: durationComplete ? routeDuration : null,
       baggageCost: total("baggageCost"),
       hotelTotal: total("hotelTotal"),
@@ -293,14 +384,15 @@ export function combine(trip, now = new Date()) {
       segments: chosen.reduce((n, c) => n + c.segments, 0),
       layoverCount: chosen.reduce((n, c) => n + c.layoverCount, 0),
       uncertain,
+      estimated: chosen.some((c) => c.estimated),
       depart: first.depart,
       arrive: last.arrive,
       nights: span !== null && span >= 0 ? span : null,
     };
   }
-  function visit(i, paths) {
+  function visit(i, start, paths) {
     if (workLimit) return;
-    if (i === legs.length) {
+    if (i === stops.length - 1) {
       evaluatedEdges += paths.reduce((sum, p) => sum + p.length, 0);
       if (evaluatedEdges > MAX_EVALUATED_EDGES) {
         workLimit = true;
@@ -314,12 +406,12 @@ export function combine(trip, now = new Date()) {
       }
       return;
     }
-    for (const path of legs[i]) {
-      visit(i + 1, [...paths, path]);
+    for (const path of pathsFrom(i, start)) {
+      visit(i + 1, path.at(-1).to, [...paths, path]);
       if (workLimit) return;
     }
   }
-  visit(0, []);
+  for (const start of starts) visit(0, start, []);
   if (workLimit)
     return failure(
       "Se ha superado el límite de evaluación de 500.000 aristas. Reduce el número de rutas u opciones.",

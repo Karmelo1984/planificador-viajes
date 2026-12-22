@@ -12,7 +12,8 @@ import { openDialog } from "../../components/dialog.js";
 import { SEGMENT_FIELDS } from "../../../constants/forms.js";
 import { optionDraftMarkup, redrawOption, refreshLive } from "./markup.js";
 import { bagFromRaw } from "./baggage.js";
-import { saveOptionDraft } from "./save.js";
+import { optionCheck, saveOptionDraft } from "./save.js";
+import { endpointDraft, endpointLocation, findLocation, newSession } from "./session.js";
 import { captureOptionDraft, resolveZone } from "./draft-data.js";
 import { temporalControls } from "../temporal.js";
 
@@ -42,46 +43,122 @@ function makeDraftEntry(segment, key) {
   return { key, segment, raw, stops, historicSurcharge: segment.historicSurcharge };
 }
 
-function newDraftSegment(stage, previous = null) {
+function newDraftSegment(d, previous = null) {
+  const { from, to } = d,
+    origin = previous
+      ? {
+          city: previous.destination,
+          country: previous.destinationCountry,
+          zone: previous.arriveZone,
+          station: previous.destinationStation,
+        }
+      : { city: from.city, country: from.country, zone: from.zone, station: "" };
   return Object.assign(M.newSegment(), {
-    origin: previous?.destination || stage.origin,
-    originCountry: previous?.destinationCountry || stage.originCountry,
-    departZone:
-      previous?.arriveZone ||
-      resolveZone(
-        previous?.destinationCountry || stage.originCountry,
-        previous?.destination || stage.origin,
-      ),
-    originStation: previous?.destinationStation || "",
-    destination: stage.destination,
-    destinationCountry: stage.destinationCountry,
-    arriveZone: resolveZone(stage.destinationCountry, stage.destination),
+    origin: origin.city,
+    originCountry: origin.country,
+    departZone: origin.zone || resolveZone(origin.country, origin.city),
+    originStation: origin.station,
+    destination: to.city,
+    destinationCountry: to.country,
+    arriveZone: to.zone || resolveZone(to.country, to.city),
   });
 }
 
-export function editOption(stage, original = null) {
-  const fresh = !original,
-    opt = original || M.newOption("");
-  const segments = opt.segments.length ? opt.segments : [newDraftSegment(stage)];
-  state.optionDraft = {
-    stage,
-    original,
-    opt,
-    metadata: {
-      name: opt.name,
-      extraPrice: opt.extraPrice ?? "",
-      minConnection: opt.minConnection,
-      notes: opt.notes,
-      url: opt.url || "",
+/** El primer origen y el último destino son siempre los de las ubicaciones de la conexión. */
+export function lockEndpoints(d = state.optionDraft) {
+  const first = d.entries[0].raw,
+    last = d.entries.at(-1).raw,
+    set = (raw, location, keys) => {
+      const [city, country, station, zone] = keys;
+      raw[city] = location.city;
+      raw[country] = location.country;
+      if (location.zone) raw[zone] = location.zone;
+      if (!location.provisional) raw[station] = location.name;
+    };
+  set(first, d.from, ["origin", "originCountry", "originStation", "departZone"]);
+  set(last, d.to, ["destination", "destinationCountry", "destinationStation", "arriveZone"]);
+}
+
+/** Borrador de una opción de la sesión (la de ida o la de regreso). */
+function buildDraft(connection, from, to, original, role) {
+  const opt = original || M.newOption(""),
+    s = opt.schedule,
+    d = {
+      role,
+      connection,
+      from,
+      to,
+      original,
+      opt,
+      metadata: {
+        name: opt.name,
+        extraPrice: opt.extraPrice ?? "",
+        minConnection: opt.minConnection,
+        boardingMargin: opt.boardingMargin,
+        scheduleType: s.type,
+        scheduleFrom: s.from,
+        scheduleTo: s.to,
+        frequency: s.frequency ?? "",
+        scheduleDuration: s.duration ?? "",
+        wait: s.wait ?? "",
+        notes: opt.notes,
+        url: opt.url || "",
+        standalone: opt.standalone,
+      },
+      days: s.days.length ? [...s.days] : Object.keys(M.WEEKDAYS).map(Number),
+      next: 0,
+      openKey: "t0",
+      tab: "transport",
     },
-    entries: segments.map((t, i) => makeDraftEntry(t, "t" + i)),
-    next: segments.length,
-    openKey: "t0",
-    tab: "transport",
-  };
-  openDialog(fresh ? "Nueva opción" : "Editar opción", optionDraftMarkup(), saveOptionDraft, true);
-  for (const entry of state.optionDraft.entries) temporalControls(entry.key);
+    segments = opt.segments.length ? opt.segments : [newDraftSegment({ from, to })];
+  d.entries = segments.map((t, i) => makeDraftEntry(t, "t" + i));
+  d.next = segments.length;
+  lockEndpoints(d);
+  return d;
+}
+
+/** Conexión nueva con la ubicación de origen y de destino ya existentes o creadas en la sesión. */
+export function editOption(connection, original = null, created = []) {
+  const session = newSession(created, original);
+  state.optionSession = session;
+  session.primary = buildDraft(
+    connection,
+    findLocation(connection.fromId),
+    findLocation(connection.toId),
+    original,
+    "outbound",
+  );
+  state.optionDraft = session.primary;
+  openDialog(
+    original ? "Editar opción" : "Nueva opción",
+    optionDraftMarkup(),
+    saveOptionDraft,
+    true,
+    optionCheck,
+  );
+  for (const entry of session.primary.entries) temporalControls(entry.key);
   refreshLive(false);
+}
+
+/** Pasa de la opción de ida a la de regreso (que se crea al primer uso) y viceversa. */
+function switchDraft(role) {
+  const s = state.optionSession;
+  if (role === "return" && !s.ret) {
+    const { to: from, from: to } = s.primary;
+    s.ret = buildDraft(M.newConnection(from.id, to.id), from, to, null, "return");
+    s.ret.endpoint = endpointDraft(s.primary);
+  }
+  state.optionDraft = role === "return" ? s.ret : s.primary;
+  redrawOption();
+  $("dialog-body").scrollTop = 0;
+}
+
+/** Extremos elegidos del regreso: se reflejan en su conexión y en sus trayectos. */
+function applyReturnEndpoints(d) {
+  d.from = endpointLocation(d.endpoint, "from");
+  d.to = endpointLocation(d.endpoint, "to");
+  d.connection = { ...d.connection, fromId: d.from.id, toId: d.to.id };
+  lockEndpoints(d);
 }
 
 export function refreshDraft(action, ids = {}) {
@@ -95,12 +172,20 @@ export function refreshDraft(action, ids = {}) {
     d.tab = ids.tab;
   } else if (action === "draft-select") {
     d.openKey = ids.key;
+  } else if (action === "draft-pair") {
+    switchDraft(ids.role);
+    $("form-error").hidden = true;
+    return;
+  } else if (action === "draft-modality") {
+    // La modalidad, el regreso o su disponibilidad ya se han leído del formulario.
+  } else if (action === "draft-endpoint") {
+    applyReturnEndpoints(d);
   } else if (action === "draft-add") {
     if (d.entries.length >= MAX_SEGMENTS_PER_OPTION) {
       notify("Máximo 100 trayectos por opción.");
       return;
     }
-    const added = makeDraftEntry(newDraftSegment(d.stage, d.entries.at(-1)?.raw), "t" + d.next++);
+    const added = makeDraftEntry(newDraftSegment(d, d.entries.at(-1)?.raw), "t" + d.next++);
     d.entries.push(added);
     d.openKey = added.key;
   } else if (action === "draft-remove" && i >= 0 && d.entries.length > 1) {
@@ -157,9 +242,12 @@ export function refreshDraft(action, ids = {}) {
       return;
     entry.historicSurcharge = null;
   }
+  lockEndpoints();
   redrawOption();
   $("form-error").hidden = true;
+  if (ids.focus) $("f-" + ids.focus)?.focus?.();
   if (action === "draft-tab") $("option-tab-" + d.tab)?.focus?.();
+  else if (action === "draft-schedule") $("f-scheduleType")?.focus?.();
   else if (action === "bag-max" || action === "bag-piece-prices" || action === "stop-hotel")
     $("dialog-body")
       .querySelector?.(

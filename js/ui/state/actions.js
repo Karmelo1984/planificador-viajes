@@ -1,27 +1,41 @@
 /** Acciones sobre el viaje: duplicar y eliminar. */
-import { MAX_OPTIONS_PER_STAGE } from "../../constants/limits.js";
+import { MAX_OPTIONS_PER_CONNECTION } from "../../constants/limits.js";
+import { count } from "../utils/format.js";
 import { notify } from "../components/notify.js";
 import * as M from "../../domain/index.js";
 import { state } from "./state.js";
 import { changed } from "./store.js";
 
-export function remove(array, id, message) {
-  if (confirm(message)) {
+/**
+ * Elimina un elemento tras confirmarlo. Si borra opciones que forman parte de ofertas
+ * comerciales, avisa y elimina también esas ofertas: nunca quedan referencias huérfanas.
+ */
+export function remove(array, id, message, optionIds = []) {
+  const offers = M.offersTouching(state.trip, optionIds),
+    warning = offers.length
+      ? "\n\n" +
+        count(
+          offers.length,
+          "oferta comercial vinculada se eliminará",
+          "ofertas comerciales vinculadas se eliminarán",
+        ) +
+        " también; las demás opciones que incluía se conservan."
+      : "";
+  if (confirm(message + warning)) {
     const index = array.findIndex((x) => x.id === id);
     if (index >= 0) array.splice(index, 1);
-    if (!state.trip.stages.some((s) => s.id === state.trip.selectedId))
-      state.trip.selectedId = state.trip.stages[0]?.id ?? null;
+    M.dropOffers(state.trip, optionIds);
     changed("Eliminado.");
   }
 }
 
-export function duplicateOption(s, o) {
+export function duplicateOption(connection, o) {
   if (M.optionRangeError(o, state.trip.route)) {
     notify("Corrige las fechas de la opción antes de duplicarla.");
     return;
   }
-  if (s.options.length >= MAX_OPTIONS_PER_STAGE) {
-    notify("Máximo 200 opciones por etapa.");
+  if (connection.options.length >= MAX_OPTIONS_PER_CONNECTION) {
+    notify("Máximo 200 opciones por conexión.");
     return;
   }
   const copy = JSON.parse(JSON.stringify(o));
@@ -35,6 +49,7 @@ export function duplicateOption(s, o) {
     }
   });
   copy.hotels.forEach((x) => (x.id = M.uid()));
-  s.options.push(copy);
+  connection.options.push(copy);
+  state.selection = { type: "connection", id: connection.id, optionId: copy.id };
   changed("Opción duplicada.");
 }

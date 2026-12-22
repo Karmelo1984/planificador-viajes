@@ -2,7 +2,7 @@ import { MAX_IMPORT_BYTES } from "../../constants/limits.js";
 import { $ } from "../utils/dom.js";
 import { setTheme } from "../components/theme.js";
 import { notify } from "../components/notify.js";
-import { changed } from "../state/store.js";
+import { changed, replaceTrip } from "../state/store.js";
 import { state } from "../state/state.js";
 import { STORAGE_KEY } from "../../constants/storage.js";
 import * as M from "../../domain/index.js";
@@ -36,8 +36,7 @@ export function bindDataActions() {
       if (file.size > MAX_IMPORT_BYTES) throw Error("El archivo supera 15 MB.");
       const next = M.importTrip(JSON.parse(await file.text()));
       if (confirm("¿Sustituir el viaje actual por el archivo importado?")) {
-        state.trip = next;
-        state.view = "plan";
+        replaceTrip(next);
         changed("Viaje importado.");
       }
     } catch (err) {
@@ -52,8 +51,7 @@ export function bindDataActions() {
         "¿Sustituir el viaje actual por el ejemplo ficticio? Exporta antes si quieres conservarlo.",
       )
     ) {
-      state.trip = M.graphDemoTrip();
-      state.view = "plan";
+      replaceTrip(M.demoTrip());
       changed("Ejemplo cargado.");
     }
   };
@@ -74,8 +72,7 @@ export function bindDataActions() {
       state.unreadableBackup = null;
       state.previousVersionBackup = null;
       setTheme("light");
-      state.trip = M.newTrip();
-      state.view = "plan";
+      replaceTrip(M.newTrip());
       changed("Datos locales borrados. Configura un nuevo viaje.");
     } catch {
       notify("No se pudieron borrar los datos locales. Revisa los permisos del navegador.");

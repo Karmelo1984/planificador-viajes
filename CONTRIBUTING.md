@@ -8,9 +8,10 @@
 
 - La interfaz importa el dominio solo desde `js/domain/index.js`; el dominio no conoce el DOM.
 - Sin dependencias de ejecución ni empaquetadores.
-- Lo que entra por fichero o almacenamiento pasa por `importTrip`; el formato antiguo solo se conoce en `legacy-import.js`.
+- Lo que entra por fichero o almacenamiento pasa por `importTrip`; los formatos antiguos solo se conocen en `legacy-import.js`.
 - Cada defecto corregido lleva su prueba. Las fechas de las pruebas usan un reloj fijo.
-- Los E2E son tres recorridos; los casos límite van en pruebas unitarias.
+- Los textos de ayuda y de validación viven en `js/constants/tooltips.js` y `messages.js`; los componentes solo usan sus claves (una prueba comprueba que cada botón y campo tiene tooltip).
+- Los E2E son cuatro recorridos; los casos límite van en pruebas unitarias.
 
 ## Excepción de Stylelint
 

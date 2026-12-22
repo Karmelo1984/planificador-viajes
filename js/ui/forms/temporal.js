@@ -39,7 +39,7 @@ export function offsetSelect(name, label, value, date, zone) {
     label,
     value,
     offsetOptions(date, zone),
-    M.zoneCandidates(date, zone).length > 1 ? "" : "disabled",
+    M.zoneCandidates(date, zone).length > 1 ? "" : 'disabled data-disabled-tip="offset"',
   );
 }
 
@@ -60,6 +60,15 @@ export function scaleHotelBounds(prefix) {
   stayBounds(get("hotel-checkin"), get("hotel-checkout"), zone);
 }
 
+export function locationZone(prefix) {
+  const get = (k) => $("f-" + prefix + k),
+    zone = get("zone"),
+    country = get("country")?.value || "",
+    city = get("city")?.value || "";
+  if (zone)
+    replaceChoices(zone, zoneOptions(country, city), M.GEO.cityZone(country, city) || zone.value);
+}
+
 function replaceChoices(element, values, selected) {
   if (!element) return;
   element.innerHTML = options(values, selected);
@@ -78,12 +87,16 @@ export function temporalControls(prefix, changedField = "") {
       z = get(zone),
       d = get(date),
       o = get(offset);
-    if (!p || !c || !z || !d || !o) continue;
-    const auto = M.GEO.cityZone(c.value, p.value);
+    if (!p || !c || !z) continue;
+    // Los extremos de la conexión los fija la ubicación: sus controles no se tocan.
+    const locked = !!c.disabled,
+      auto = M.GEO.cityZone(c.value, p.value);
     const changedEndpoint = changedField === city || changedField === country;
-    const next = resolveZone(c.value, p.value, changedEndpoint ? "" : z.value);
-    replaceChoices(z, zoneOptions(c.value, p.value), next);
-    z.disabled = !!auto;
+    if (!locked) {
+      const next = resolveZone(c.value, p.value, changedEndpoint ? "" : z.value);
+      replaceChoices(z, zoneOptions(c.value, p.value), next);
+      z.disabled = !!auto;
+    }
     // Disabled controls are omitted from FormData; keep their resolved values in the draft.
     const raw = state.optionDraft?.entries.find((e) => e.key === prefix)?.raw;
     if (raw) {
@@ -91,6 +104,7 @@ export function temporalControls(prefix, changedField = "") {
       raw[city] = p.value;
       raw[country] = c.value;
     }
+    if (!d || !o) continue;
     applyTravelBounds(d, z.value, true);
     const options = offsetOptions(d.value, z.value),
       derived = M.zoneOffset(d.value, z.value, o.value);

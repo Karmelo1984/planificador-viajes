@@ -18,6 +18,55 @@
   --danger-bg: #f8e9e7;
   --shadow: 0 2px 6px #17343c0a, 0 8px 24px #17343c06;
   --radius: 14px;
+
+  /* Grafo: nodos (ubicaciones, verdosos) y aristas (conexiones de transporte, azuladas). */
+  --node-bg: #e0efed;
+  --node-text: #215a50;
+  --node-border: #78a6a0;
+  --node-strong: #215a50;
+  --edge-bg: #e8f1f8;
+  --edge-text: #325d80;
+  --edge-line: #487ba4;
+  --edge-strong: #325d80;
+  --node-required: #1f7a5c;
+  --on-edge: #fff;
+
+  /* Acciones semánticas de los botones. */
+  --create-bg: #316867;
+  --create-text: #fff;
+  --create-border: #316867;
+  --edit-bg: #f9e8c8;
+  --edit-text: #81500e;
+  --edit-border: #d5ab58;
+  --save-bg: #e0efed;
+  --save-text: #215a50;
+  --save-border: #78a6a0;
+  --cancel-bg: #f7e5e5;
+  --cancel-text: #9e3838;
+  --cancel-border: #dcadad;
+  --delete-bg: #a83737;
+  --delete-text: #fff;
+  --delete-border: #a83737;
+  --aux-bg: #f2f5f5;
+  --aux-text: #263636;
+  --aux-border: #cbd8d7;
+  --hover-shade: #0000000f;
+  --active-shade: #0000001f;
+  --focus-ring: #126c66;
+
+  /* Campos de formulario. */
+  --field-bg: var(--surface);
+  --field-border: var(--border);
+  --field-required-bg: #fbf2f2;
+  --field-required-border: #963f3f;
+  --field-error-text: #8a3030;
+  --field-computed-bg: #ebf0f0;
+  --field-disabled-opacity: 0.55;
+
+  /* Tooltip. */
+  --tip-bg: #1f2e33;
+  --tip-text: #f3f8f8;
+  --tip-border: #1f2e33;
 }
 
 :root[data-theme="dark"] {
@@ -39,6 +88,44 @@
   --danger: #ff9890;
   --danger-bg: #462d2d;
   --shadow: 0 3px 12px #0002;
+  --node-bg: #1f3a37;
+  --node-text: #a8dcd2;
+  --node-border: #4e8b83;
+  --node-strong: #a8dcd2;
+  --edge-bg: #1e3347;
+  --edge-text: #a9cbea;
+  --edge-line: #6fa3d1;
+  --edge-strong: #a9cbea;
+  --node-required: #5ccf9f;
+  --on-edge: #0f2233;
+  --create-bg: #2f7770;
+  --create-text: #fff;
+  --create-border: #2f7770;
+  --edit-bg: #4a3a1b;
+  --edit-text: #f3d08c;
+  --edit-border: #9a7b35;
+  --save-bg: #1f3a37;
+  --save-text: #a8dcd2;
+  --save-border: #4e8b83;
+  --cancel-bg: #442a2b;
+  --cancel-text: #f0b1b1;
+  --cancel-border: #8a4f51;
+  --delete-bg: #b94545;
+  --delete-text: #fff;
+  --delete-border: #b94545;
+  --aux-bg: #24333b;
+  --aux-text: #e3ecee;
+  --aux-border: #3f525b;
+  --hover-shade: #ffffff1a;
+  --active-shade: #0003;
+  --focus-ring: #84d5c6;
+  --field-required-bg: #3a2527;
+  --field-required-border: #d07070;
+  --field-error-text: #f2a8a8;
+  --field-computed-bg: #202e35;
+  --tip-bg: #e7eff0;
+  --tip-text: #15232a;
+  --tip-border: #e7eff0;
 }
 
 * {
@@ -74,7 +161,7 @@ button {
 }
 
 button:disabled {
-  opacity: 0.42;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -83,7 +170,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -168,4 +255,34 @@ select {
 input[type="checkbox"] {
   width: auto;
   accent-color: var(--accent);
+}
+
+/* Estados comunes de los campos de formulario. */
+input[readonly],
+.is-computed {
+  background: var(--field-computed-bg);
+  color: var(--text);
+  cursor: default;
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: var(--field-disabled-opacity);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.field.is-required-empty :is(input, select, textarea, .calendar-trigger),
+.field.is-invalid :is(input, select, textarea, .calendar-trigger) {
+  background: var(--field-required-bg);
+  border-color: var(--field-required-border);
+}
+
+.field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--field-error-text);
+  font-size: 12px;
+  font-weight: 600;
 }

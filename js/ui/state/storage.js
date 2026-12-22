@@ -4,8 +4,12 @@ import { $ } from "../utils/dom.js";
 import { state } from "./state.js";
 import { STORAGE_KEY } from "../../constants/storage.js";
 import { notify } from "../components/notify.js";
+import { ensureLayout } from "../views/graph-model.js";
 
 export function save() {
+  // Los nodos nuevos se guardan ya con posición.
+  ensureLayout(state.trip);
+  state.positionsSaved = false;
   try {
     if (state.previousVersionBackup !== null) {
       localStorage.setItem(
@@ -24,6 +28,7 @@ export function save() {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trip));
     state.storageAvailable = true;
+    state.positionsSaved = true;
   } catch {
     state.storageAvailable = false;
   }
@@ -45,6 +50,7 @@ export function loadTrip() {
       try {
         const data = JSON.parse(saved);
         state.trip = M.importTrip(data);
+        state.positionsSaved = Object.keys(data.layout || {}).length > 0;
         // Antes de sobrescribir datos de un esquema anterior se guarda una copia.
         if (data.schemaVersion !== M.SCHEMA_VERSION) state.previousVersionBackup = saved;
       } catch {
@@ -52,9 +58,9 @@ export function loadTrip() {
         state.trip = M.newTrip();
         state.storageAvailable = false;
       }
-    } else state.trip = M.graphDemoTrip();
+    } else state.trip = M.demoTrip();
   } catch {
-    state.trip = M.graphDemoTrip();
+    state.trip = M.demoTrip();
     state.storageAvailable = false;
   }
 }

@@ -1,13 +1,14 @@
 /** Editor de opción: lectura del formulario y conversión del borrador al modelo. */
 import * as M from "../../../domain/index.js";
 import { state } from "../../state/state.js";
+import { NEW } from "../../../constants/forms.js";
 import { SEGMENT_FIELDS } from "../../../constants/forms.js";
 import { bagFromRaw } from "./baggage.js";
 
 function rememberedZone(country, city) {
   const key = M.nodeKey(city, country),
     zones = new Set();
-  for (const s of state.trip.stages)
+  for (const s of state.trip.connections)
     for (const o of s.options)
       for (const t of o.segments) {
         if (M.nodeKey(t.origin, t.originCountry) === key && M.zoneFor(country, t.departZone))
@@ -26,9 +27,52 @@ export const resolveZone = (country, city, stored = "") =>
   M.GEO.cityZone(country, city) ||
   (M.zoneFor(country, stored) ? stored : rememberedZone(country, city));
 
+/** Lee del formulario los datos de la sesión: modalidad, oferta, regreso y sus extremos. */
+function captureSession(form) {
+  const s = state.optionSession,
+    d = state.optionDraft;
+  if (!s) return;
+  if (form.get("standaloneShown") !== null) d.metadata.standalone = form.get("standalone") !== null;
+  if (form.get("modality") !== null) s.modality = form.get("modality");
+  const partner = form.get("returnOption");
+  if (partner !== null && partner !== s.partner) {
+    s.partner = partner;
+    const known = partner && partner !== NEW && M.findOption(state.trip, partner);
+    s.partnerStandalone = known ? known.standalone : true;
+  }
+  if (form.get("partnerShown") !== null)
+    s.partnerStandalone = form.get("partnerStandalone") !== null;
+  for (const [field, key] of [
+    ["jointPrice", "price"],
+    ["jointBasis", "priceBasis"],
+    ["jointUrl", "url"],
+    ["jointNotes", "notes"],
+  ])
+    if (form.get(field) !== null) s.offer[key] = form.get(field);
+  const endpoint = d.endpoint;
+  if (!endpoint) return;
+  for (const [side, fresh] of [
+    ["from", "newFrom"],
+    ["to", "newTo"],
+  ]) {
+    const selected = form.get("ret" + side[0].toUpperCase() + side.slice(1));
+    if (selected !== null) endpoint[side] = selected;
+    for (const k of ["name", "type", "city", "country", "zone", "notes"]) {
+      const v = form.get("ret-" + side + "-" + k);
+      if (v !== null) endpoint[fresh][k] = v;
+    }
+  }
+}
+
 export function captureOptionDraft(form) {
   if (!state.optionDraft) return;
+  captureSession(form);
+  if (form.get("daysShown") !== null)
+    state.optionDraft.days = Object.keys(M.WEEKDAYS)
+      .map(Number)
+      .filter((d) => form.get("day-" + d) !== null);
   for (const k of Object.keys(state.optionDraft.metadata)) {
+    if (k === "standalone") continue;
     const value = form.get(k);
     if (value !== null) state.optionDraft.metadata[k] = value;
   }

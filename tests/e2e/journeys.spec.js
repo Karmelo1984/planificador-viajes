@@ -23,17 +23,30 @@ async function pickDateTime(page, field, month, day, hour) {
   await page.locator("#hour-" + field).selectOption(hour);
 }
 
-async function addConnection(page, [from, fromCountry], [to, toCountry]) {
+/* Crea la conexión por formulario (alta de ubicaciones incluida) y su primera opción. */
+async function addConnection(page, from, to) {
   await page.getByRole("button", { name: "+ Añadir conexión" }).click();
-  await page.locator("#f-origin").fill(from);
-  await page.locator("#f-originCountry").selectOption(fromCountry);
-  await page.locator("#f-destination").fill(to);
-  await page.locator("#f-destinationCountry").selectOption(toCountry);
-  await save(page);
+  for (const [side, [city, country]] of [
+    ["from", from],
+    ["to", to],
+  ]) {
+    const select = page.locator("#f-" + side);
+    const known = select.locator("option", { hasText: city + " · " + city });
+    if (await known.count()) await select.selectOption(await known.getAttribute("value"));
+    else {
+      await select.selectOption("__new__");
+      await page.locator(`#f-${side}-name`).fill(city);
+      await page.locator(`#f-${side}-city`).fill(city);
+      await page.locator(`#f-${side}-country`).selectOption(country);
+    }
+  }
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator("#dialog-title")).toHaveText("Nueva opción");
 }
 
 async function addOption(page, name, price, day, arrivalHour = "12") {
-  await page.getByRole("button", { name: "+ Nueva opción" }).click();
+  if (!(await page.locator("#dialog").isVisible()))
+    await page.getByRole("button", { name: "+ Nueva alternativa" }).click();
   await page.locator("#f-name").fill(name);
   await pickDateTime(page, "t0-depart", "mayo de 2027", day, "08");
   await pickDateTime(page, "t0-arrive", "mayo de 2027", day, arrivalHour);
@@ -74,16 +87,77 @@ test("viaje multidestino de ida y vuelta con conexiones alternativas", async ({ 
   await expect(rows.first()).toContainText("155,00");
 });
 
-test("opción con escalas y equipaje extra individual y grupal", async ({ page }) => {
+test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y equipaje", async ({
+  page,
+}) => {
+  await expect(page.locator(".node")).toHaveCount(7);
+  await expect(page.locator(".edge")).toHaveCount(13);
+
+  // El grafo completo no cabe al abrir: se encuadra para poder pulsar cualquier nodo.
+  const center = () => page.getByRole("button", { name: "Centrar grafo" }).click();
+  await center();
+
+  // Teclado: seleccionar un nodo y crear una conexión con el modo visual.
+  const node = (name) => page.locator(".node", { hasText: name });
+  await node("Atocha").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#panel h2")).toHaveText("Atocha");
+  await page.getByRole("button", { name: "+ Añadir conexión" }).click();
+  const atocha = page.locator("#f-from option", { hasText: "Atocha" });
+  await page.locator("#f-from").selectOption(await atocha.getAttribute("value"));
+  const barajas = page.locator("#f-to option", { hasText: "Barajas T4" });
+  await page.locator("#f-to").selectOption(await barajas.getAttribute("value"));
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator("#panel h2")).toHaveText("Atocha → Barajas T4");
+  await expect(page.locator(".option-card")).toHaveCount(3);
+
+  // Ninguna tarjeta se solapa con otra ni con un nodo.
+  const overlapping = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll(".node, .edge-tag")].map((g) =>
+      g.querySelector(".card").getBoundingClientRect(),
+    );
+    return boxes.filter((a, i) =>
+      boxes
+        .slice(i + 1)
+        .some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+    ).length;
+  });
+  expect(overlapping).toBe(0);
+
+  // Arrastrar guarda la posición, que se conserva tras cambiar de tema, vista y recargar.
+  const stored = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("travel-planner-v1")).layout);
+  await center();
+  const before = await node("Casa").boundingBox();
+  await page.mouse.move(before.x + 10, before.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 40, before.y + 45, { steps: 4 });
+  await page.mouse.up();
+  const moved = await stored();
+  expect(Object.keys(moved)).toHaveLength(7);
+  expect(Object.values(moved).filter((p) => p.manual)).toHaveLength(1);
+  await expect(page.locator("#positions-status")).toBeVisible();
+  await page.getByRole("button", { name: "Vista lista" }).click();
+  await page.getByRole("button", { name: "Vista grafo" }).click();
+  await page.locator("#theme").click();
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.reload();
+  expect(await stored()).toEqual(moved);
+
+  // Reorganizar pide confirmación y sustituye las posiciones manuales.
+  await page.getByRole("button", { name: "Reorganizar grafo" }).click();
+  expect(Object.values(await stored()).some((p) => p.manual)).toBe(false);
+  await center();
+
+  await node("Barajas T4").click();
+  await expect(page.locator("#panel h2")).toHaveText("Barajas T4");
+  await page.locator('.edge[aria-label^="Barajas T4 → Incheon"]').focus();
+  await page.keyboard.press("Enter");
   await page.locator("[data-action=edit-option]").first().click();
   const total = page.locator("#option-cost-total");
-  await page.getByRole("tab", { name: "Precio y condiciones" }).click();
-  await page.locator("#f-t0-basePrice").fill("100");
-
-  await page.getByRole("tab", { name: "Transporte y horarios" }).click();
-  await page.getByRole("button", { name: "+ Añadir escala" }).click();
-  await page.locator("#f-t0-stop-1-city").fill("Roma");
-  await page.locator("#f-t0-stop-1-country").selectOption("IT");
+  await page.getByRole("button", { name: "Con escalas" }).click();
+  await page.locator("#f-t0-stop-0-city").fill("Roma");
+  await page.locator("#f-t0-stop-0-country").selectOption("IT");
 
   await page.getByRole("tab", { name: "Equipaje" }).click();
   await page.locator("#f-t0-bag-checked-added").fill("1");
@@ -95,10 +169,9 @@ test("opción con escalas y equipaje extra individual y grupal", async ({ page }
   await expect(page.locator("#fee-t0")).toContainText("60,00");
   const expected = await total.textContent();
   await save(page);
-  await expect(page.locator(".option-card").first().locator(".option-header strong")).toHaveText(
-    expected,
-  );
-  await expect(page.locator(".option-card").first()).toContainText("Estambul, Roma");
+  const card = page.locator(".option-card.current");
+  await expect(card.locator(".option-header strong")).toHaveText(expected);
+  await expect(card).toContainText("Roma");
 });
 
 test("persistencia, exportación, restablecimiento e importación", async ({ page }) => {
@@ -118,8 +191,32 @@ test("persistencia, exportación, restablecimiento e importación", async ({ pag
   expect(JSON.parse(await fs.readFile(file, "utf8"))).toEqual(original);
 
   await page.getByRole("button", { name: /Reiniciar/ }).click();
-  await expect(page.locator("#stages")).toBeEmpty();
+  await expect(page.locator(".node")).toHaveCount(0);
   await page.locator("#import-file").setInputFiles(file);
   await expect(page.locator("#trip-name")).toHaveText("Viaje conservado");
   expect(await stored()).toEqual(original);
+});
+
+test("oferta de ida y vuelta: alta conjunta, indicador en el grafo y tooltip", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Reiniciar/ }).click();
+  await addConnection(page, ["Madrid", "ES"], ["Tokio", "JP"]);
+  await page.locator("#f-name").fill("Ida");
+  await page.getByRole("tab", { name: "Precio y condiciones" }).click();
+  await page.locator("#f-modality").selectOption("roundtrip");
+  await page.locator("#f-returnOption").selectOption("__new__");
+  await page.locator("#f-jointPrice").fill("900");
+  await page.getByRole("button", { name: "Opción de regreso" }).click();
+  await page.locator("#f-name").fill("Vuelta");
+  await page.getByRole("tab", { name: "Precio y condiciones" }).click();
+  await page.locator("#f-t0-basePrice").fill("500");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.locator("#f-name").fill("Ida");
+  await page.locator("#f-t0-basePrice").fill("450");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".offer-badge")).toHaveCount(2);
+  await page.locator(".offer-badge").first().hover();
+  await expect(page.locator("#tooltip")).toContainText("precio conjunto");
+  await page.locator(".offer-badge").first().click();
+  await expect(page.locator("#panel h2")).toHaveText("Ida + Vuelta");
 });

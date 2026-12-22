@@ -16,9 +16,19 @@ export function changed(message) {
   if (message) notify(message);
 }
 
-export function selectStage(id) {
-  state.trip.selectedId = id;
-  save();
+export function select(selection) {
+  state.selection = selection;
   state.view = "plan";
   render();
+}
+
+/** Sustituye el viaje completo: descarta selección, foco y encuadre. */
+export function replaceTrip(trip) {
+  Object.assign(state, {
+    trip,
+    view: "plan",
+    selection: null,
+    focusLeg: null,
+    fitPending: true,
+  });
 }

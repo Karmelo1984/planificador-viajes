@@ -136,7 +136,7 @@ export function bagCard(entry, k) {
       p + "extraPrice",
       "Precio por cada bulto extra (" + state.trip.currency + ")",
       r[key + "extraPrice"],
-      historic || Array.isArray(b.piecePrices) ? "disabled" : "",
+      historic || Array.isArray(b.piecePrices) ? 'disabled data-disabled-tip="unitPrice"' : "",
     ) +
     "</div>" +
     (!historic &&
@@ -177,12 +177,7 @@ export function baggageMarkup(entry) {
   return (
     (entry.historicSurcharge
       ? '<div class="notice legacy-fee"><strong>Suplemento histórico de equipaje</strong><p>Se conserva el importe global importado. Desglósalo para calcular por cada bulto y evitar duplicar gastos.</p>' +
-        button(
-          "Desglosar precios por bulto",
-          "bag-split-surcharge",
-          { key: entry.key },
-          "secondary",
-        ) +
+        button("Desglosar precios por bulto", "bag-split-surcharge", { key: entry.key }, "edit") +
         "</div>"
       : "") +
     (M.selectedBags(state.trip).length

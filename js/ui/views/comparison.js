@@ -7,20 +7,21 @@ import { costs, empty, offerLink, pill, status, summaryCard } from "../component
 
 const routeText = (r) =>
   r.choices
-    .map((c) => c.stage.origin)
-    .concat(r.choices.at(-1).stage.destination)
+    .map((c) => c.origin.name)
+    .concat(r.choices.at(-1).target.name)
     .join(" → ");
+
+const scheduleState = (r) =>
+  r.uncertain
+    ? "Horarios sin comprobar"
+    : r.estimated
+      ? "Horarios estimados"
+      : "Horarios confirmados";
 
 function discardSummary({ rejected, discarded = {} }) {
   const detail = Object.entries(discarded).map(([k, n]) => n + " " + M.DISCARD_REASONS[k]);
   return rejected + " descartadas" + (detail.length ? ": " + detail.join(", ") : "");
 }
-
-const TRANSFER_NOTES = {
-  same: "",
-  unknown: " · estación por verificar",
-  transfer: " · cambio de estación",
-};
 
 function filteredResults() {
   return M.rank(
@@ -91,7 +92,7 @@ export function renderComparison() {
       '</button><div class="subtle">' +
       esc(routeText(r)) +
       '</div><div class="subtle">' +
-      (r.uncertain ? "Horarios sin comprobar" : "Horarios coherentes") +
+      scheduleState(r) +
       (r.nights !== null ? " · " + count(r.nights, "noche", "noches") + " de calendario" : "") +
       "</div></td><td>" +
       esc(date(r.depart)) +
@@ -122,13 +123,29 @@ export function renderComparison() {
     results.length +
     " · " +
     state.comparison.potential +
-    ' combinaciones posibles</span><div class="actions"><button class="button secondary compact-button" data-action="prev-page" ' +
+    ' combinaciones posibles</span><div class="actions" data-tip="ui.pagination"><button class="button aux compact-button" data-action="prev-page" ' +
     (state.page === 0 ? "disabled" : "") +
-    '>Anterior</button><button class="button secondary compact-button" data-action="next-page" ' +
+    '>Anterior</button><button class="button aux compact-button" data-action="next-page" ' +
     (state.page === pages - 1 ? "disabled" : "") +
     ">Siguiente</button></div></div>";
   $("comparison").innerHTML = html;
   showDetail(results.find((r) => r.id === state.selectedCombination));
+}
+
+/** Cómo se contrata el itinerario: opciones sueltas, ofertas aplicadas y ahorro. */
+function commercialSummary(r) {
+  const { offers, individualTotal, savings } = r.commercial;
+  if (!offers.length)
+    return '<div class="small muted">Contratación: cada opción por separado.</div>';
+  return (
+    '<div class="small muted">Contratación: ' +
+    esc(count(offers.length, "oferta aplicada", "ofertas aplicadas")) +
+    " · conjunto " +
+    esc(money(offers.reduce((sum, o) => sum + o.price, 0))) +
+    (individualTotal === null ? "" : " · por separado " + esc(money(individualTotal))) +
+    (savings === null ? " · ahorro no calculable" : " · ahorro " + esc(money(savings))) +
+    "</div>"
+  );
 }
 
 function showDetail(r) {
@@ -147,20 +164,22 @@ function showDetail(r) {
     esc(money(r.hotelTotal)) +
     " · Equipaje: " +
     esc(money(r.baggageCost)) +
-    '</div></div></div><div class="detail-grid">' +
+    "</div>" +
+    commercialSummary(r) +
+    '</div></div><div class="detail-grid">' +
     r.choices
       .map((c, i) => {
-        const s = c.stage;
         return (
           '<div class="detail-stage"><div class="subtle">' +
-          esc(s.origin) +
+          esc(c.origin.name) +
           " → " +
-          esc(s.destination) +
+          esc(c.target.name) +
           "</div><h3>" +
           esc(c.option.name) +
           '</h3><div class="price">' +
-          esc(costs(c)) +
+          esc(r.commercial.breakdown[i].mode === "offer" ? "En oferta" : costs(c)) +
           '</div><div class="subtle">' +
+          (c.estimated ? "Estimado: " : "") +
           esc(time(c.first.depart)) +
           " — " +
           esc(time(c.last.arrive)) +
@@ -200,10 +219,8 @@ function showDetail(r) {
                 r.transfers[i].mandatory
                   ? r.transfers[i].nights === null
                     ? "Estancia sin determinar"
-                    : count(r.transfers[i].nights, "noche", "noches") + " en " + s.destination
-                  : "Conexión: " +
-                      duration(r.transfers[i].wait) +
-                      TRANSFER_NOTES[r.transfers[i].station],
+                    : count(r.transfers[i].nights, "noche", "noches") + " en " + c.target.city
+                  : "Conexión en " + c.target.name + ": " + duration(r.transfers[i].wait),
               )
             : "") +
           "</div>"

@@ -2,13 +2,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../js/domain/index.js";
+import { v2 } from "./helpers.js";
 
 const fixedNow = new Date("2026-12-20T12:00:00Z");
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 /** Devuelve el ejemplo con la forma que guardaba el esquema 1. */
 function v1Trip() {
-  const t = M.demoTrip(fixedNow);
+  const t = v2();
   t.schemaVersion = 1;
   t.stages.forEach((stage, i) => {
     stage.minNights = [2, 5, 0][i];
@@ -24,7 +25,8 @@ function v1Trip() {
   });
   return t;
 }
-const firstSegment = (t) => t.stages[0].options[0].segments[0];
+/* Antes de migrar, el viaje tiene etapas; después, conexiones. */
+const firstSegment = (t) => (t.stages || t.connections)[0].options[0].segments[0];
 
 test("la copia original sin países, estaciones ni ruta se migra sin perder datos ni costes", () => {
   const t = v1Trip();
@@ -61,8 +63,9 @@ test("la copia original sin países, estaciones ni ruta se migra sin perder dato
     loaded.route.stops.map((x) => x.minNights),
     [0, 2, 5],
   );
-  assert.ok(!("minNights" in loaded.stages[0]));
-  assert.equal(M.rank(M.combine(loaded, fixedNow).results, "price")[0].total, 3455);
+  assert.ok(!("stages" in loaded));
+  assert.ok(loaded.locations.some((l) => l.name === "VLC" && !l.provisional));
+  assert.equal(M.rank(M.combine(loaded, fixedNow).results, "price")[0].total, 3479);
   assert.deepEqual(M.importTrip(clone(loaded)), loaded);
 });
 
@@ -71,7 +74,9 @@ test("el suplemento global se conserva aparte y no se suma a los precios por bul
     old = t.stages[1].options[1].segments[0];
   Object.assign(old, { bagFee: 80, legacyBagPricing: true });
   old.bags.checked.extraPrice = 40;
-  const s = M.importTrip(t).stages[1].options[1].segments[0];
+  const s = M.importTrip(t)
+    .connections.flatMap((c) => c.options)
+    .find((o) => o.name === "Tarifa básica + equipaje").segments[0];
   assert.deepEqual(s.historicSurcharge, { amount: 80, basis: "group" });
   assert.equal(M.segmentCost(s, 2).fee, 80);
   for (const k of ["bagFee", "bagFeeBasis", "legacyBagPricing", "via"]) assert.ok(!(k in s), k);

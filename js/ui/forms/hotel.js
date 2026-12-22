@@ -10,6 +10,7 @@ import {
   required,
   select,
   textArea,
+  hotelName,
 } from "../components/html.js";
 import { openDialog } from "../components/dialog.js";
 import { hotelUrlField, roomsField, stayFields } from "../components/lodging.js";
@@ -20,18 +21,18 @@ export function editHotel(s, o, h = null) {
     hotel =
       h ||
       Object.assign(M.newHotel(), {
-        city: s.destination,
+        city: M.locationById(state.trip, s.toId).city,
         checkin: o.segments.at(-1)?.arrive?.slice(0, 10) || "",
       });
   openDialog(
     fresh ? "Añadir hotel" : "Editar hotel",
     rangeNotice() +
       grid(
-        field("name", "Nombre del hotel", hotel.name, "text", required),
+        field("name", "Nombre del hotel", hotel.name, "text", hotelName),
         field("city", "Ciudad", hotel.city, "text", required),
       ) +
       select("location", "Ubicación dentro de la opción", hotel.location, {
-        destination: "Estancia en el destino de la etapa",
+        destination: "Estancia en el destino de la conexión",
         transit: "Hotel durante un transbordo",
       }) +
       grid(

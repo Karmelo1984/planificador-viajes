@@ -4,6 +4,7 @@ import { multiply, price, sumKnown, sumMoney } from "./money.js";
 import { connectionStatus } from "./places.js";
 import { effectiveZone, gapMinutes, nights, segmentDuration, spanMinutes } from "./time.js";
 import { allHotels, layovers, transportMinutes } from "./stops.js";
+import { isFlexible } from "./schedule.js";
 import { bagExtraCost, bagStatus, bagTotal } from "./baggage.js";
 import { hotelDateError, optionRangeError, segmentDateError } from "./dates.js";
 
@@ -29,10 +30,12 @@ export function hotelCost(h, currency) {
 /** Resumen de una opción: coste, duración, equipaje y problemas de fechas o conexión. */
 export function calculateOption(option, trip, now = new Date()) {
   const costs = [],
+    fares = [],
     baggageCosts = [],
     hotelCosts = [],
     currency = trip.currency;
   let costsMissing = 0,
+    ancillaryMissing = 0,
     knownMinutes = 0,
     transportTotal = 0,
     transportMissing = 0,
@@ -44,6 +47,7 @@ export function calculateOption(option, trip, now = new Date()) {
     timeUnverified = false;
   // Se conserva el primer motivo de descarte encontrado.
   const reject = (reason) => (invalidReason ||= reason);
+  const flexible = isFlexible(option);
   const segments = option.segments,
     connections = [],
     dateRangeError = optionRangeError(option, trip.route);
@@ -56,8 +60,10 @@ export function calculateOption(option, trip, now = new Date()) {
       d = segmentDuration(s),
       status = bagStatus(s, trip.requirements, trip.travelers, trip.groupRequirements);
     costs.push(c.base, c.knownFee);
+    fares.push(c.base);
     baggageCosts.push(c.knownFee);
     if (c.total === null) costsMissing++;
+    if (c.fee === null) ancillaryMissing++;
     if (d === null) timesMissing++;
     else knownMinutes += d;
     const moving = transportMinutes(s);
@@ -78,7 +84,9 @@ export function calculateOption(option, trip, now = new Date()) {
       timeUnverified = true;
     if ((s.stops || []).some((x) => x.minutes !== null && x.minutes < option.minConnection))
       reject("connections");
-    if (
+    if (flexible) {
+      // Sin horas que comprobar: el comparador las estima.
+    } else if (
       !s.depart ||
       !s.arrive ||
       absolute === null ||
@@ -93,7 +101,8 @@ export function calculateOption(option, trip, now = new Date()) {
         wait = gapMinutes(prev, s),
         station = connectionStatus(prev, s, wait, option.minConnection);
       if (station === "incompatible") reject("connections");
-      if (wait === null || station === "unknown" || station === "transfer") timeUnverified = true;
+      if (!flexible && (wait === null || station === "unknown" || station === "transfer"))
+        timeUnverified = true;
       connections.push({ wait, status: station });
     }
   }
@@ -102,8 +111,10 @@ export function calculateOption(option, trip, now = new Date()) {
     const cost = hotelCost(h, currency),
       n = nights(h.checkin, h.checkout);
     if (option.hotels.includes(h) && hotelDateError(h, now, trip.route)) reject("lodging");
-    if (cost === null) costsMissing++;
-    else {
+    if (cost === null) {
+      costsMissing++;
+      ancillaryMissing++;
+    } else {
       costs.push(cost);
       hotelCosts.push(cost);
     }
@@ -113,13 +124,22 @@ export function calculateOption(option, trip, now = new Date()) {
   }
   const extra = price(option.extraPrice);
   costs.push(extra);
-  if (extra === null) costsMissing++;
+  if (extra === null) {
+    costsMissing++;
+    ancillaryMissing++;
+  }
   const first = segments[0],
     last = segments[segments.length - 1];
   let elapsed = first && last ? spanMinutes(first, last) : null;
   const invalid = !!invalidReason;
+  if (flexible) {
+    const estimated = option.schedule.duration || null;
+    elapsed = estimated;
+    if (!estimated || !segments.length) timeUnverified = true;
+  }
   if (invalid || (elapsed !== null && elapsed <= 0)) elapsed = null;
   if (
+    !flexible &&
     elapsed === null &&
     !timesMissing &&
     segments.length &&
@@ -130,12 +150,18 @@ export function calculateOption(option, trip, now = new Date()) {
   const minimums = Object.fromEntries(
     Object.keys(BAGS).map((k) => [k, allKnown[k] && limits[k] !== Infinity ? limits[k] : null]),
   );
-  const knownCost = sumKnown(costs, currency);
+  const knownCost = sumKnown(costs, currency),
+    knownFare = sumKnown(fares, currency);
   return {
     option,
     first,
     last,
     knownCost,
+    /** Tarifa de los trayectos (la que sustituye una oferta); null si alguna es desconocida. */
+    fare: segments.length && !fares.includes(null) ? knownFare : null,
+    /** Todo lo que no es tarifa y se paga con cualquier modalidad: equipaje, hoteles y otros gastos. */
+    ancillary: sumMoney([knownCost, -knownFare], currency),
+    ancillaryMissing,
     total: segments.length && !costsMissing ? knownCost : null,
     costsMissing,
     baggageCost: sumKnown(baggageCosts, currency),
@@ -144,6 +170,7 @@ export function calculateOption(option, trip, now = new Date()) {
     knownMinutes,
     dateRangeError,
     duration: elapsed,
+    estimated: flexible,
     travelOnly: segments.length && !transportMissing ? transportTotal : null,
     timesMissing,
     insufficient,

@@ -20,6 +20,8 @@
     <link rel="stylesheet" href="css/calendar.css" />
     <link rel="stylesheet" href="css/baggage.css" />
     <link rel="stylesheet" href="css/prices.css" />
+    <link rel="stylesheet" href="css/graph.css" />
+    <link rel="stylesheet" href="css/tooltip.css" />
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -33,29 +35,14 @@
           <button
             id="theme"
             type="button"
-            class="button secondary icon-button theme-toggle"
-            title="Activar modo oscuro"
+            class="button aux icon-button theme-toggle"
             aria-label="Modo oscuro"
             aria-pressed="false"
           >
             ☾
           </button>
-          <button
-            id="import"
-            class="button secondary"
-            title="Importar viaje desde JSON"
-            aria-label="Importar JSON"
-          >
-            Importar
-          </button>
-          <button
-            id="export"
-            class="button secondary"
-            title="Exportar copia JSON"
-            aria-label="Exportar JSON"
-          >
-            Exportar
-          </button>
+          <button id="import" class="button aux" aria-label="Importar JSON">Importar</button>
+          <button id="export" class="button aux" aria-label="Exportar JSON">Exportar</button>
           <input id="import-file" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
@@ -68,16 +55,15 @@
           <div id="trip-meta" class="meta-group"></div>
         </div>
         <div class="heading-actions">
-          <button class="button secondary" id="edit-trip">Configurar viaje</button>
+          <button class="button edit" id="edit-trip">Configurar viaje</button>
         </div>
       </section>
       <div id="storage-warning" class="notice warning" role="status" hidden></div>
       <div id="message" class="toast" role="status" aria-live="polite" hidden></div>
-      <section id="route" class="route-strip" aria-label="Ruta obligatoria" hidden></section>
       <section
         id="coverage"
         class="panel coverage-panel"
-        aria-label="Cobertura del viaje"
+        aria-label="Cobertura de destinos obligatorios"
         hidden
       ></section>
       <nav class="tabs" aria-label="Vistas">
@@ -87,14 +73,94 @@
         </button>
       </nav>
       <section id="plan-view" class="workspace">
-        <aside class="panel stages-panel">
-          <div class="panel-header compact stage-panel-head">
-            <h2>Conexiones disponibles</h2>
-            <button class="button primary" id="add-stage" type="button">+ Añadir conexión</button>
+        <section class="panel editor-panel" aria-label="Editor del viaje">
+          <div class="panel-header">
+            <div>
+              <h2>Grafo del viaje</h2>
+              <p id="graph-subtitle" class="muted"></p>
+            </div>
+            <div class="actions">
+              <span id="positions-status" class="positions-status" role="status" hidden>
+                ✓ Posiciones guardadas
+              </span>
+              <button id="view-mode" type="button" class="button aux">Vista lista</button>
+              <button id="arrange" type="button" class="button aux">Reorganizar grafo</button>
+              <button id="fit" type="button" class="button aux">Centrar grafo</button>
+              <span class="zoom-controls" role="group" aria-label="Zoom">
+                <button
+                  id="zoom-out"
+                  type="button"
+                  class="button aux icon-button"
+                  aria-label="Reducir"
+                >
+                  −
+                </button>
+                <span id="zoom-level">100 %</span>
+                <button
+                  id="zoom-in"
+                  type="button"
+                  class="button aux icon-button"
+                  aria-label="Ampliar"
+                >
+                  +
+                </button>
+              </span>
+              <button id="add-location" type="button" class="button create">
+                + Añadir ubicación
+              </button>
+              <button id="add-connection" type="button" class="button create">
+                + Añadir conexión
+              </button>
+            </div>
           </div>
-          <div id="stages"></div>
-        </aside>
-        <section id="editor" class="panel editor-panel"></section>
+          <div id="graph-view">
+            <div class="graph-canvas">
+              <svg
+                id="graph"
+                tabindex="0"
+                role="group"
+                aria-label="Grafo del viaje. Flechas para desplazar el lienzo o mover el nodo enfocado; más y menos para el zoom."
+              >
+                <defs>
+                  <marker
+                    id="arrow"
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="7"
+                    markerHeight="7"
+                    orient="auto"
+                  >
+                    <path class="arrow-head" d="M0 0 L10 5 L0 10 z" />
+                  </marker>
+                  <marker
+                    id="arrow-selected"
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto"
+                  >
+                    <path class="arrow-head selected" d="M0 0 L10 5 L0 10 z" />
+                  </marker>
+                </defs>
+                <g id="graph-content"></g>
+              </svg>
+              <p id="graph-empty" class="graph-empty" hidden>
+                Añade ubicaciones y conéctalas para construir el viaje.
+              </p>
+              <ul class="graph-legend" aria-label="Leyenda">
+                <li><i class="legend-line"></i>Horario fijo</li>
+                <li><i class="legend-line flexible"></i>Horario flexible o bajo demanda</li>
+                <li><i class="legend-node"></i>Origen o destino obligatorio</li>
+                <li>Desde origen = coste mínimo acumulado conocido</li>
+              </ul>
+            </div>
+          </div>
+          <div id="list-view" class="list-view" hidden></div>
+        </section>
+        <aside id="panel" class="panel context-panel" aria-label="Información contextual"></aside>
       </section>
       <section id="compare-view" hidden>
         <div id="summary" class="summary-grid" aria-label="Resumen"></div>
@@ -128,8 +194,8 @@
         <span>Planificador de viajes · v1.0.0</span
         ><span id="save-status">Datos guardados en este navegador</span>
         <div class="footer-actions">
-          <button id="demo" class="text-button">Cargar ejemplo</button
-          ><button id="reset" class="text-button danger-text">
+          <button id="demo" class="button aux compact-button">Cargar ejemplo</button
+          ><button id="reset" class="button delete compact-button">
             Reiniciar · borrar datos locales
           </button>
         </div>
@@ -141,7 +207,7 @@
           <h2 id="dialog-title"></h2>
           <button
             type="button"
-            class="icon-button button close-button"
+            class="icon-button button cancel close-button"
             id="close-dialog"
             aria-label="Cerrar"
           >
@@ -151,11 +217,12 @@
         <div class="dialog-body" id="dialog-body"></div>
         <div id="form-error" class="notice warning" role="alert" hidden></div>
         <div class="dialog-footer">
-          <button type="button" class="button secondary" id="cancel-dialog">Cancelar</button
-          ><button class="button primary" type="submit" id="dialog-submit">Guardar</button>
+          <button type="button" class="button cancel" id="cancel-dialog">Cancelar</button
+          ><button class="button save" type="submit" id="dialog-submit">Guardar</button>
         </div>
       </form>
     </dialog>
+    <div id="tooltip" role="tooltip" popover="manual"></div>
     <noscript>Esta aplicación necesita JavaScript para funcionar.</noscript>
   </body>
 </html>
