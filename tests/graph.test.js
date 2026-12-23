@@ -33,14 +33,16 @@ function railway() {
   return t;
 }
 
-test("la demostración es válida, tiene tres rutas físicas y un tramo de tres cubierto", () => {
+test("la demostración es válida y cubre los tres tramos, el primero con tres rutas físicas", () => {
   const t = M.validateTrip(M.demoTrip(now)),
     c = M.coverage(t, now);
-  assert.equal(c.covered, 1);
+  assert.equal(c.covered, 3);
   assert.equal(c.total, 3);
   assert.equal(c.legs[0].routeCount, 3);
-  assert.equal(c.legs[0].status, "covered");
-  assert.equal(c.legs[1].status, "uncovered");
+  assert.deepEqual(
+    c.legs.map((l) => l.status),
+    ["covered", "verified", "verified"],
+  );
 });
 
 test("las aristas paralelas generan itinerarios independientes", () => {
@@ -103,7 +105,7 @@ test("el margen de embarque y la franja de servicio descartan itinerarios", () =
 
 test("una ubicación concreta como destino obligatorio exige llegar a ella", () => {
   const t = oneWay();
-  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH", minNights: 0 });
+  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH" });
   assert.equal(M.combine(t, now).results.length, 2);
   t.route.stops[1] = { ...t.route.stops[1], locationId: place(t, "Atocha").id, city: "Madrid" };
   t.route.stops[1].country = "ES";
@@ -118,7 +120,7 @@ test("una escala interna no visita un destino obligatorio", () => {
   link(t, "Aeropuerto VLC", "Incheon").options[0].segments[0].stops = [
     { ...M.newLayover(), city: "Zúrich", country: "CH", minutes: 60 },
   ];
-  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH", minNights: 0 });
+  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH" });
   assert.equal(M.coverage(t, now).legs[0].covered, false);
 });
 
@@ -191,9 +193,12 @@ const segments = (points) =>
     return { axis, at: axis === "h" ? a.y : a.x, from: Math.min(p, q), to: Math.max(p, q) };
   });
 
-test("la distribución es determinista y va de izquierda a derecha", () => {
+test("la distribución es determinista y, en horizontal, va de izquierda a derecha", () => {
   const { t, model } = demoLayout(),
-    again = M.autoLayout(model.nodes, model.edges, M.startIds(t));
+    again = M.autoLayout(model.nodes, model.edges, {
+      sequence: M.routeSequence(t),
+      starts: M.startIds(t),
+    });
   assert.deepEqual(again, t.layout);
   assert.deepEqual(
     M.routeEdges(
@@ -202,7 +207,16 @@ test("la distribución es determinista y va de izquierda a derecha", () => {
     ),
     demoLayout().paths,
   );
-  for (const c of t.connections) assert.ok(again[c.fromId].x < again[c.toId].x);
+  // Sin el regreso, que cierra un ciclo, todas las conexiones van de izquierda a derecha.
+  const acyclic = M.demoTrip(now),
+    narita = place(acyclic, "Narita").id;
+  acyclic.connections = acyclic.connections.filter((c) => c.fromId !== narita);
+  const model2 = graphModel(acyclic),
+    layout = M.autoLayout(model2.nodes, model2.edges, {
+      mode: "horizontal",
+      starts: M.startIds(acyclic),
+    });
+  for (const c of acyclic.connections) assert.ok(layout[c.fromId].x < layout[c.toId].x);
 });
 
 test("sin solapes entre nodos y tarjetas; ninguna arista cruza otros elementos", () => {

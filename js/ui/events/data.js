@@ -6,6 +6,7 @@ import { changed, replaceTrip } from "../state/store.js";
 import { state } from "../state/state.js";
 import { STORAGE_KEY } from "../../constants/storage.js";
 import * as M from "../../domain/index.js";
+import { editTrip } from "../forms/trip.js";
 /* Tema, exportación, importación, ejemplo y reinicio. */
 export function bindDataActions() {
   $("theme").onclick = () =>
@@ -27,6 +28,13 @@ export function bindDataActions() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify("Viaje exportado.");
+  };
+  $("new-trip").onclick = () => {
+    if (!confirm("¿Empezar un viaje nuevo? Exporta antes el actual si quieres conservarlo."))
+      return;
+    replaceTrip(M.newTrip());
+    changed("Viaje nuevo creado. Configúralo para empezar.");
+    editTrip();
   };
   $("import").onclick = () => $("import-file").click();
   $("import-file").onchange = async (e) => {

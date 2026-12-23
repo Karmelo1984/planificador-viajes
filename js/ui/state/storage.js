@@ -5,8 +5,9 @@ import { state } from "./state.js";
 import { STORAGE_KEY } from "../../constants/storage.js";
 import { notify } from "../components/notify.js";
 import { ensureLayout } from "../views/graph-model.js";
+import { record } from "./history.js";
 
-export function save() {
+export function save({ history = true } = {}) {
   // Los nodos nuevos se guardan ya con posición.
   ensureLayout(state.trip);
   state.positionsSaved = false;
@@ -26,7 +27,9 @@ export function save() {
       state.unreadableBackup = null;
       notify("Se ha conservado una copia local de los datos antiguos que no se podían leer.");
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trip));
+    const snapshot = JSON.stringify(state.trip);
+    localStorage.setItem(STORAGE_KEY, snapshot);
+    if (history) record(snapshot);
     state.storageAvailable = true;
     state.positionsSaved = true;
   } catch {

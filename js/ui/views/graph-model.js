@@ -160,7 +160,7 @@ export function roleOf(location, stops) {
 }
 
 /** Nodos y aristas (una por opción) con su tarjeta y sus medidas. */
-export function graphModel(trip) {
+export function graphModel(trip, layout = trip.layout) {
   const info = M.nodeInfo(trip),
     stops = M.requiredStops(trip.route);
   const edges = trip.connections.flatMap((c) =>
@@ -170,7 +170,7 @@ export function graphModel(trip) {
         id: option?.id ?? c.id,
         c,
         option,
-        pin: trip.layout[option?.id ?? c.id],
+        pin: layout[option?.id ?? c.id],
         from: c.fromId,
         to: c.toId,
         card: tag,
@@ -199,12 +199,30 @@ export function graphModel(trip) {
   return { nodes, edges };
 }
 
-/** Da posición a los nodos que no la tienen, sin mover los demás. */
-export function ensureLayout(trip, model) {
-  if (trip.locations.every((l) => trip.layout[l.id])) return;
-  const { nodes, edges } = model || graphModel(trip),
-    positions = Object.keys(trip.layout).length
-      ? M.placeMissing(nodes, edges, trip.layout)
-      : M.autoLayout(nodes, edges, M.startIds(trip));
-  Object.assign(trip.layout, positions);
+/**
+ * Da posición a los nodos del ámbito (`leg`, o el viaje completo) que no la tienen, sin mover los
+ * demás. Si no hay ninguna, calcula la distribución del modo elegido para el lienzo `size`.
+ * `focus` limita el cálculo a los nodos y conexiones del tramo.
+ */
+export function ensureLayout(trip, model, { leg = null, focus = null, size } = {}) {
+  const layout = M.layoutFor(trip, leg),
+    all = model || graphModel(trip, layout),
+    nodes = focus ? all.nodes.filter((n) => focus.nodeIds.includes(n.id)) : all.nodes,
+    edges = focus ? all.edges.filter((e) => focus.connectionIds.includes(e.c.id)) : all.edges;
+  if (nodes.every((n) => layout[n.id])) return;
+  if (nodes.some((n) => layout[n.id]))
+    return void Object.assign(layout, M.placeMissing(nodes, edges, layout));
+  const sequence = M.routeSequence(trip),
+    mode = trip.layoutMode;
+  Object.assign(
+    layout,
+    M.autoLayout(nodes, edges, {
+      mode,
+      // En un tramo solo se barajan las distribuciones lineales.
+      modes: focus && mode === "auto" ? ["horizontal", "vertical"] : undefined,
+      sequence: (leg === null ? sequence : sequence.slice(leg, leg + 2)).filter(Boolean),
+      starts: leg === null ? M.startIds(trip) : [],
+      size,
+    }),
+  );
 }

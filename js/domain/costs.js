@@ -5,7 +5,7 @@ import { connectionStatus } from "./places.js";
 import { effectiveZone, gapMinutes, nights, segmentDuration, spanMinutes } from "./time.js";
 import { allHotels, layovers, transportMinutes } from "./stops.js";
 import { isFlexible } from "./schedule.js";
-import { bagExtraCost, bagStatus, bagTotal } from "./baggage.js";
+import { bagAdmission, bagExtraCost, bagStatus, bagTotal } from "./baggage.js";
 import { hotelDateError, optionRangeError, segmentDateError } from "./dates.js";
 
 export function segmentCost(s, travelers, currency) {
@@ -15,7 +15,10 @@ export function segmentCost(s, travelers, currency) {
   // El suplemento histórico global sustituye a los precios por bulto: nunca se suman ambos.
   const fees = surcharge
     ? [forBasis(surcharge.amount, surcharge.basis)]
-    : Object.values(s.bags).map((b) => bagExtraCost(b, travelers, currency));
+    : // Solo una categoría permitida puede tener extras de pago; las demás no aportan coste.
+      Object.values(s.bags).map((b) =>
+        bagAdmission(b) === "allowed" ? bagExtraCost(b, travelers, currency) : 0,
+      );
   const knownFee = sumKnown(fees, currency),
     fee = fees.includes(null) ? null : knownFee;
   return { base, fee, knownFee, total: sumMoney([base, fee], currency) };
@@ -58,7 +61,12 @@ export function calculateOption(option, trip, now = new Date()) {
     const s = segments[i],
       c = segmentCost(s, trip.travelers, currency),
       d = segmentDuration(s),
-      status = bagStatus(s, trip.requirements, trip.travelers, trip.groupRequirements);
+      status = bagStatus(
+        s,
+        trip.filters.requirements,
+        trip.travelers,
+        trip.filters.groupRequirements,
+      );
     costs.push(c.base, c.knownFee);
     fares.push(c.base);
     baggageCosts.push(c.knownFee);

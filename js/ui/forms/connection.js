@@ -82,11 +82,11 @@ function connectionCheck(connection) {
   };
 }
 
-export function connectionForm(connection = null) {
+export function connectionForm(connection = null, fromId = "") {
   const fresh = !connection;
   openDialog(
     fresh ? "Nueva conexión" : "Cambiar extremos",
-    endpoint("from", "Origen", connection?.fromId ?? "") +
+    endpoint("from", "Origen", connection?.fromId ?? fromId) +
       endpoint("to", "Destino", connection?.toId || ""),
     (f) => {
       const created = [],

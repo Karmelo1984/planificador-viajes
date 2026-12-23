@@ -33,7 +33,7 @@ for (const [name, set] of [
   ["precio por bulto desmesurado", (t) => (option(t).segments[0].bags.cabin.piecePrices = [1e300])],
   ["tipo de equipaje desconocido", (t) => (option(t).segments[0].bags.trunk = M.newBag())],
   ["propiedad de equipaje desconocida", (t) => (option(t).segments[0].bags.cabin.fee = 5)],
-  ["necesidad desconocida", (t) => (t.requirements.trunk = 1)],
+  ["necesidad desconocida", (t) => (t.filters.requirements.trunk = 1)],
 ])
   test("rechaza en la importación: " + name, () => {
     const t = demo();
@@ -111,7 +111,7 @@ for (const [station, minimum, status] of [
   });
 
 for (const [reason, break_] of [
-  ["stays", (t) => (t.route.stops[1].minNights = 4)],
+  ["stays", (t) => (t.filters.stays[M.stayKey(t.route.stops[1])] = 4)],
   ["connections", (t) => (option(t).minConnection = 181)],
   ["lodging", (t) => (option(t).hotels[0].checkout = "2027-02-23")],
   ["dates", (t) => (option(t).segments[0].depart = "2026-12-01T12:00")],
@@ -126,7 +126,7 @@ for (const [reason, break_] of [
 
 test("en solo ida no se exigen noches en el último destino; en ida y vuelta sí", () => {
   const t = demo();
-  t.route.stops[2].minNights = 30;
+  t.filters.stays[M.stayKey(t.route.stops[2])] = 30;
   assert.equal(M.combine(t, fixedNow).results.length, 0);
   t.route.kind = "oneway";
   assert.equal(M.combine(t, fixedNow).results.length, 4);

@@ -73,7 +73,7 @@ test("todo botón con acción, id de la página y campo con nombre tiene tooltip
   ))
     if (
       !TIPS.ids[id] &&
-      !/^(trip-|import-file|plan-view|compare-view|comparison|summary|combination-detail|panel|coverage|message|dialog|graph-|list-|tooltip|dialog-)/.test(
+      !/^(trip-|import-file|plan-view|compare-view|itinerary-view|compare-controls|file-menu-list|stage|comparison|summary|combination-detail|panel|coverage|message|dialog|graph-|list-|tooltip|dialog-)/.test(
         id,
       )
     )

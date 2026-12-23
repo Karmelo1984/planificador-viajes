@@ -11,6 +11,7 @@
 - Lo que entra por fichero o almacenamiento pasa por `importTrip`; los formatos antiguos solo se conocen en `legacy-import.js`.
 - Cada defecto corregido lleva su prueba. Las fechas de las pruebas usan un reloj fijo.
 - Los textos de ayuda y de validación viven en `js/constants/tooltips.js` y `messages.js`; los componentes solo usan sus claves (una prueba comprueba que cada botón y campo tiene tooltip).
+- Los criterios de comparación (`trip.filters`) los consume el motor mediante `analysisTrip` (`domain/scope.js`); la UI no los inyecta en el grafo.
 - Los E2E son cuatro recorridos; los casos límite van en pruebas unitarias.
 
 ## Excepción de Stylelint

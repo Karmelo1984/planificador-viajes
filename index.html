@@ -26,94 +26,116 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="topbar-inner">
-        <a class="brand" href="#" aria-label="Planificador de viajes"
-          ><span class="brand-symbol" aria-hidden="true">↗</span
-          ><span>Planificador <span class="brand-light">de viajes</span></span></a
-        >
-        <div class="header-actions">
+      <a class="brand" href="#" aria-label="Planificador de viajes"
+        ><span class="brand-symbol" aria-hidden="true">↗</span
+        ><span>Planificador <span class="brand-light">de viajes</span></span></a
+      >
+      <div id="trip-summary" class="trip-summary" aria-live="polite"></div>
+      <div class="header-actions">
+        <button id="edit-trip" type="button" class="button edit">Configurar</button>
+        <div class="menu">
           <button
-            id="theme"
+            id="file-menu"
             type="button"
-            class="button aux icon-button theme-toggle"
-            aria-label="Modo oscuro"
-            aria-pressed="false"
+            class="button aux"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="file-menu-list"
           >
-            ☾
+            Archivo ▾
           </button>
-          <button id="import" class="button aux" aria-label="Importar JSON">Importar</button>
-          <button id="export" class="button aux" aria-label="Exportar JSON">Exportar</button>
-          <input id="import-file" type="file" accept=".json,application/json" hidden />
+          <div id="file-menu-list" class="menu-list" role="menu" hidden>
+            <button id="new-trip" type="button" role="menuitem">Nuevo viaje</button>
+            <button id="import" type="button" role="menuitem">Importar JSON</button>
+            <button id="export" type="button" role="menuitem">Exportar JSON</button>
+            <button id="demo" type="button" role="menuitem">Cargar ejemplo</button>
+            <button id="reset" type="button" role="menuitem" class="danger">
+              Limpiar datos locales
+            </button>
+          </div>
         </div>
+        <input id="import-file" type="file" accept=".json,application/json" hidden />
+        <button
+          id="theme"
+          type="button"
+          class="button aux icon-button theme-toggle"
+          aria-label="Modo oscuro"
+          aria-pressed="false"
+        >
+          ☾
+        </button>
       </div>
     </header>
+    <nav class="tabs" aria-label="Espacios de trabajo">
+      <button id="tab-plan" type="button" class="tab active" aria-pressed="true">
+        Planificación
+      </button>
+      <button id="tab-compare" type="button" class="tab" aria-pressed="false">
+        Comparador <span id="combination-count" class="tab-count"></span>
+      </button>
+      <button id="tab-itinerary" type="button" class="tab" aria-pressed="false">Itinerario</button>
+      <span id="route-line" class="route-line" aria-label="Recorrido previsto"></span>
+    </nav>
     <main class="shell">
-      <section class="trip-heading">
-        <div class="trip-copy">
-          <h1 id="trip-name"></h1>
-          <p id="trip-description" class="muted"></p>
-          <div id="trip-meta" class="meta-group"></div>
-        </div>
-        <div class="heading-actions">
-          <button class="button edit" id="edit-trip">Configurar viaje</button>
-        </div>
-      </section>
       <div id="storage-warning" class="notice warning" role="status" hidden></div>
       <div id="message" class="toast" role="status" aria-live="polite" hidden></div>
-      <section
-        id="coverage"
-        class="panel coverage-panel"
-        aria-label="Cobertura de destinos obligatorios"
-        hidden
-      ></section>
-      <nav class="tabs" aria-label="Vistas">
-        <button id="tab-plan" class="tab active" aria-pressed="true">Planificación</button>
-        <button id="tab-compare" class="tab" aria-pressed="false">
-          Comparar viajes <span id="combination-count" class="tab-count"></span>
-        </button>
-      </nav>
       <section id="plan-view" class="workspace">
-        <section class="panel editor-panel" aria-label="Editor del viaje">
-          <div class="panel-header">
-            <div>
-              <h2>Grafo del viaje</h2>
-              <p id="graph-subtitle" class="muted"></p>
-            </div>
-            <div class="actions">
-              <span id="positions-status" class="positions-status" role="status" hidden>
-                ✓ Posiciones guardadas
-              </span>
-              <button id="view-mode" type="button" class="button aux">Vista lista</button>
-              <button id="arrange" type="button" class="button aux">Reorganizar grafo</button>
-              <button id="fit" type="button" class="button aux">Centrar grafo</button>
-              <span class="zoom-controls" role="group" aria-label="Zoom">
-                <button
-                  id="zoom-out"
-                  type="button"
-                  class="button aux icon-button"
-                  aria-label="Reducir"
-                >
-                  −
-                </button>
-                <span id="zoom-level">100 %</span>
-                <button
-                  id="zoom-in"
-                  type="button"
-                  class="button aux icon-button"
-                  aria-label="Ampliar"
-                >
-                  +
-                </button>
-              </span>
-              <button id="add-location" type="button" class="button create">
-                + Añadir ubicación
+        <section id="coverage" class="coverage-bar" aria-label="Ámbito del grafo" hidden></section>
+        <div class="graph-toolbar" role="toolbar" aria-label="Herramientas del grafo">
+          <span class="tool-group">
+            <button id="add-location" type="button" class="button create">
+              + Añadir ubicación
+            </button>
+            <button id="add-connection" type="button" class="button create">
+              + Añadir conexión
+            </button>
+          </span>
+          <span class="tool-group">
+            <button id="view-mode" type="button" class="button aux">Vista lista</button>
+            <span class="zoom-controls" role="group" aria-label="Zoom">
+              <button
+                id="zoom-out"
+                type="button"
+                class="button aux icon-button"
+                aria-label="Reducir"
+              >
+                −
               </button>
-              <button id="add-connection" type="button" class="button create">
-                + Añadir conexión
+              <span id="zoom-level">100 %</span>
+              <button
+                id="zoom-in"
+                type="button"
+                class="button aux icon-button"
+                aria-label="Ampliar"
+              >
+                +
               </button>
-            </div>
-          </div>
-          <div id="graph-view">
+            </span>
+            <label class="layout-select" for="layout-mode">
+              Distribución
+              <select id="layout-mode">
+                <option value="auto">Automática</option>
+                <option value="horizontal">Horizontal</option>
+                <option value="vertical">Vertical</option>
+                <option value="circular">Circular</option>
+              </select>
+            </label>
+            <button id="fit" type="button" class="button aux">Centrar grafo</button>
+            <button id="arrange" type="button" class="button aux">Reorganizar grafo</button>
+            <button id="fullscreen" type="button" class="button aux" aria-pressed="false">
+              Pantalla completa
+            </button>
+          </span>
+          <span class="tool-group">
+            <button id="undo" type="button" class="button aux" aria-label="Deshacer">↶</button>
+            <button id="redo" type="button" class="button aux" aria-label="Rehacer">↷</button>
+          </span>
+          <span id="positions-status" class="positions-status" role="status" hidden>
+            ✓ Posiciones guardadas
+          </span>
+        </div>
+        <div id="stage" class="stage">
+          <div id="graph-view" class="graph-view">
             <div class="graph-canvas">
               <svg
                 id="graph"
@@ -154,53 +176,32 @@
                 <li><i class="legend-line"></i>Horario fijo</li>
                 <li><i class="legend-line flexible"></i>Horario flexible o bajo demanda</li>
                 <li><i class="legend-node"></i>Origen o destino obligatorio</li>
-                <li>Desde origen = coste mínimo acumulado conocido</li>
               </ul>
             </div>
           </div>
           <div id="list-view" class="list-view" hidden></div>
-        </section>
-        <aside id="panel" class="panel context-panel" aria-label="Información contextual"></aside>
+          <aside
+            id="panel"
+            class="context-panel"
+            aria-label="Información contextual"
+            hidden
+          ></aside>
+        </div>
       </section>
-      <section id="compare-view" hidden>
+      <section id="compare-view" class="analysis" hidden>
+        <div id="compare-controls" class="panel compare-controls"></div>
         <div id="summary" class="summary-grid" aria-label="Resumen"></div>
         <section class="panel comparison-panel">
-          <div class="panel-header comparison-head">
-            <div>
-              <h2>Viajes completos</h2>
-              <p class="muted">
-                Rutas del grafo que pasan por todos los destinos obligatorios, en orden.
-              </p>
-            </div>
-            <div class="sort-control">
-              <label for="sort">Ordenar por</label
-              ><select id="sort">
-                <option value="price">Menor coste</option>
-                <option value="duration">Menor duración de trayectos</option>
-                <option value="baggage">Mejor cobertura de equipaje</option>
-                <option value="nights">Menos noches de viaje</option>
-              </select>
-            </div>
-          </div>
-          <div class="filters">
-            <label><input id="filter-bag" type="checkbox" /> Solo equipaje suficiente</label
-            ><label><input id="filter-time" type="checkbox" /> Solo horarios comprobables</label>
-          </div>
           <div id="comparison"></div>
         </section>
         <section class="panel detail-panel" id="combination-detail" hidden></section>
       </section>
-      <footer>
-        <span>Planificador de viajes · v1.0.0</span
-        ><span id="save-status">Datos guardados en este navegador</span>
-        <div class="footer-actions">
-          <button id="demo" class="button aux compact-button">Cargar ejemplo</button
-          ><button id="reset" class="button delete compact-button">
-            Reiniciar · borrar datos locales
-          </button>
-        </div>
-      </footer>
+      <section id="itinerary-view" class="analysis" hidden></section>
     </main>
+    <footer>
+      <span>Planificador de viajes · v1.0.0</span>
+      <span id="save-status">Datos guardados en este navegador</span>
+    </footer>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <form id="dialog-form">
         <div class="dialog-header">

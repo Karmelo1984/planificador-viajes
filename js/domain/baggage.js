@@ -4,7 +4,18 @@ import { integer } from "./utils.js";
 import { multiply, price, sumMoney } from "./money.js";
 
 export const requiredBagTotal = (trip, k) =>
-  trip.travelers * (trip.requirements[k] || 0) + (trip.groupRequirements?.[k] || 0);
+  trip.travelers * (trip.filters.requirements[k] || 0) + (trip.filters.groupRequirements[k] || 0);
+
+/**
+ * Admisión de una categoría, deducida de sus cantidades: sin ninguna cantidad es «sin confirmar»;
+ * todo a cero, «no permitido»; en otro caso, «permitido».
+ */
+export const bagAdmission = (b) =>
+  b.included === null && !b.added && !b.addedGroup
+    ? "unknown"
+    : b.included === 0 && !b.added && !b.addedGroup
+      ? "denied"
+      : "allowed";
 
 export function bagCounts(b, travelers = 1) {
   const inc = integer(b?.included),

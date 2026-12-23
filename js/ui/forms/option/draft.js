@@ -31,6 +31,7 @@ function makeDraftEntry(segment, key) {
         field === "piecePrices"
           ? segment.bags[k]?.piecePrices || null
           : (segment.bags[k]?.[field] ?? (field === "addedGroup" ? 0 : ""));
+    raw["bag-" + k + "-admission"] = M.bagAdmission(segment.bags[k] ?? M.newBag());
     raw["bag-" + k + "-maxEnabled"] =
       segment.bags[k]?.max !== null && segment.bags[k]?.max !== undefined;
   }
@@ -176,6 +177,8 @@ export function refreshDraft(action, ids = {}) {
     switchDraft(ids.role);
     $("form-error").hidden = true;
     return;
+  } else if (action === "draft-bag") {
+    // La admisión ya se ha leído del formulario: solo hay que redibujar la categoría.
   } else if (action === "draft-modality") {
     // La modalidad, el regreso o su disponibilidad ya se han leído del formulario.
   } else if (action === "draft-endpoint") {

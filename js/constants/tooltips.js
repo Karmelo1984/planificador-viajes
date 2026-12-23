@@ -54,7 +54,12 @@ export const TIPS = {
     "route-add":
       "Añade un destino obligatorio. Los viajes comparados deben pasar por él en este orden.",
     "route-move": "Cambia el orden de visita del destino. El optimizador respeta ese orden.",
-    "route-remove": "Elimina este destino obligatorio de la ruta.",
+    "route-remove":
+      "Elimina este destino obligatorio de la ruta. Sus ubicaciones, conexiones y opciones se conservan.",
+    "close-panel": "Cierra el panel contextual. No modifica datos ni posiciones.",
+    "go-compare": "Abre el comparador para elegir o cambiar la alternativa.",
+    "choose-itinerary":
+      "Guarda esta alternativa como itinerario del viaje y abre su consulta cronológica.",
     "add-hotel":
       "Añade un hotel a la opción. Su coste se suma al total y condiciona fechas y estancias.",
     "edit-hotel": "Modifica el hotel. Las estancias se validan con las fechas de los trayectos.",
@@ -72,6 +77,15 @@ export const TIPS = {
 
   /** Controles con id fijo en la página. */
   ids: {
+    "file-menu": "Nuevo viaje, importar, exportar, ejemplo y borrado de datos locales.",
+    "new-trip":
+      "Crea un viaje vacío y abre su configuración. Exporta antes el actual si quieres conservarlo.",
+    "tab-itinerary": "Consulta cronológica de la alternativa elegida en el comparador.",
+    undo: "Deshace el último cambio de datos o de posiciones.",
+    redo: "Rehace el último cambio deshecho.",
+    fullscreen: "Amplía el grafo a toda la pantalla. No modifica datos.",
+    "route-line": "Recorrido previsto del viaje, incluido el regreso calculado.",
+    "trip-summary": "Nombre, viajeros y fechas del viaje configurado.",
     theme:
       "Alterna entre tema claro y oscuro. Solo cambia el aspecto y se recuerda en este navegador.",
     import:
@@ -79,10 +93,12 @@ export const TIPS = {
     export:
       "Descarga el viaje completo (incluidas ofertas y posiciones del grafo) como archivo JSON.",
     "edit-trip":
-      "Configura la ruta obligatoria, las fechas, los viajeros, la moneda y el equipaje. Afecta a todos los cálculos.",
+      "Configura el nombre, los viajeros, la moneda, las fechas y el recorrido. Los criterios de comparación están en el comparador.",
     "view-mode": "Alterna entre el grafo y una lista de las mismas ubicaciones y conexiones.",
     arrange:
-      "Recalcula la distribución de todo el grafo y descarta las posiciones ajustadas a mano.",
+      "Recalcula las posiciones del ámbito que ves con el modo de «Distribución» elegido. Pide confirmación si hay posiciones ajustadas a mano en ese ámbito; se puede deshacer.",
+    "layout-mode":
+      "Cómo se reparte el grafo en el lienzo; al cambiarlo se reorganiza el ámbito visible. Solo es visual: no cambia conexiones ni cálculos.\nAutomática: prueba las demás y elige la que ocupa mejor el lienzo con menos cruces y solapes.\nHorizontal: el recorrido de izquierda a derecha.\nVertical: el recorrido de arriba abajo.\nCircular: destinos obligatorios en el perímetro, en orden de visita, y alternativas en el interior; ideal para ida y vuelta.",
     fit: "Encuadra todo el grafo en pantalla. Solo cambia la vista: no mueve ningún elemento.",
     "zoom-in": "Acerca la vista del grafo. No altera las posiciones guardadas.",
     "zoom-out": "Aleja la vista del grafo. No altera las posiciones guardadas.",
@@ -97,10 +113,6 @@ export const TIPS = {
     "tab-compare":
       "Muestra los itinerarios completos que cumplen la ruta obligatoria, ordenados según el criterio elegido.",
     "combination-count": "Itinerarios completos válidos encontrados con los datos actuales.",
-    sort: "Criterio para ordenar los itinerarios. No cambia cuáles son válidos.",
-    "filter-bag":
-      "Oculta los itinerarios cuyo equipaje no cubre lo necesario o no está confirmado.",
-    "filter-time": "Oculta los itinerarios con horarios sin comprobar o estimados.",
     demo: "Sustituye el viaje actual por un ejemplo ficticio. Exporta antes si quieres conservarlo.",
     reset:
       "Borra todos los datos locales de este planificador, incluidas preferencias y copias de recuperación.",
@@ -201,6 +213,8 @@ export const TIPS = {
     location:
       "Si la estancia es en el destino o en un transbordo; condiciona qué fechas se comprueban.",
     price: "Importe del hotel en la moneda del viaje.",
+    admission:
+      "Si el trayecto admite esta categoría de equipaje. «Sin confirmar» no equivale a no permitido ni a gratis; solo «Permitido» pide cantidades y límites.",
     included: "Piezas incluidas por persona en la tarifa de este trayecto.",
     added: "Piezas extra por persona que se pueden añadir pagando.",
     addedGroup: "Piezas extra para todo el grupo, no por persona.",
@@ -244,6 +258,26 @@ export const TIPS = {
 
   /** Calendario, leyendas y estados. */
   ui: {
+    scopeAll:
+      "Muestra todas las ubicaciones, conexiones y alternativas. No modifica datos ni posiciones.",
+    closePanel: "Cierra el panel; también con Escape o pulsando una zona vacía del lienzo.",
+    routeReturn: "El regreso al origen es un dato calculado: no se registra como destino.",
+    filterScope:
+      "Compara el viaje completo o solo un tramo obligatorio, aunque el resto esté incompleto.",
+    filterSort: "Ordena los resultados. No cambia cuáles son válidos.",
+    resetFilters: "Devuelve los criterios a neutros sin modificar el viaje ni sus transportes.",
+    filterRequirement: "Piezas de este equipaje que necesita cada persona. Con 0 no se exige.",
+    filterGroup: "Piezas adicionales de este equipaje para todo el grupo.",
+    filterBudget: "Descarta alternativas cuyo coste total supere este importe o no sea conocido.",
+    filterDuration: "Descarta alternativas más largas o de duración desconocida.",
+    filterTransfers: "Descarta alternativas con más transbordos (incluye escalas).",
+    filterConnection: "Margen mínimo entre transportes independientes.",
+    filterStay: "Noches mínimas en este destino antes de continuar.",
+    filterModes: "Solo se admiten alternativas cuyos trayectos usen estos medios.",
+    filterSchedule:
+      "Confirmados exige horas fijas y comprobables; estimados admite horarios flexibles.",
+    filterBaggage:
+      "Requiere un equipaje compatible con lo indicado arriba, o al menos no incompatible.",
     calendar:
       "Calendario: los días atenuados están fuera del intervalo del viaje y no se pueden elegir.",
     legendFixed: "Línea continua: horario fijo, con hora de salida y llegada concretas.",

@@ -27,8 +27,8 @@ function trip(extra = {}) {
   Object.assign(t, { locations: [mad, icn], connections: [out, back] });
   t.requirements = { personal: 0, cabin: 0, checked: 0, special: 0 };
   t.route.stops = [
-    { city: "Madrid", country: "ES", minNights: 0, locationId: mad.id },
-    { city: "Seúl", country: "KR", minNights: 0, locationId: icn.id },
+    { city: "Madrid", country: "ES", locationId: mad.id },
+    { city: "Seúl", country: "KR", locationId: icn.id },
   ];
   return t;
 }

@@ -5,8 +5,9 @@
 
 .graph-canvas {
   position: relative;
-  margin: 14px;
-  height: clamp(420px, 68vh, 780px);
+  margin: 0;
+  height: calc(100dvh - 215px);
+  min-height: 360px;
   overflow: hidden;
   border-radius: 9px;
   background: var(--surface2);
@@ -223,12 +224,6 @@
 .offer-badge:focus-visible rect,
 .offer-badge.selected rect {
   stroke: var(--focus-ring);
-}
-
-.node.dimmed,
-.edge.dimmed,
-.edge-tag.dimmed {
-  opacity: 0.2;
 }
 
 .graph-legend {
@@ -453,4 +448,44 @@
   .graph-legend {
     display: none;
   }
+}
+
+@media (width <= 680px) {
+  .graph-canvas {
+    height: calc(100dvh - 250px);
+  }
+}
+
+/* Punto de conexión: visible al apuntar, seleccionar o enfocar un nodo. */
+.node-handle {
+  fill: var(--node-strong);
+  stroke: var(--node-bg);
+  stroke-width: 2;
+  cursor: crosshair;
+  opacity: 0;
+}
+
+.node:hover .node-handle,
+.node.selected .node-handle,
+.node:focus-visible .node-handle {
+  opacity: 1;
+}
+
+.link-preview {
+  fill: none;
+  stroke: var(--node-strong);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+/* Zoom semántico: lejos, solo identidad y precio; cerca, todo el detalle. */
+#graph[data-detail="overview"]
+  .node
+  :is(.card-sub, .card-row, .card-sep, .card-total, .card-value:not(.card-price)),
+#graph[data-detail="overview"]
+  .edge-tag
+  :is(.card-row, .card-sep, .card-foot, .card-value:not(.card-price)),
+#graph:not([data-detail="detail"]) .edge-tag .card-foot {
+  display: none;
 }

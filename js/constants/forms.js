@@ -1,5 +1,5 @@
 /** Campos que gestionan los formularios. */
-export const ROUTE_FIELDS = ["kind", "earliestDate", "latestDate", "minConnection"];
+export const ROUTE_FIELDS = ["kind", "earliestDate", "latestDate"];
 
 export const SEGMENT_FIELDS = [
   "mode",

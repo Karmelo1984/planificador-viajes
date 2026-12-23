@@ -43,9 +43,9 @@ En _Settings → Pages_ selecciona **GitHub Actions** como origen. El flujo `.gi
 
 ## Cómo usarlo
 
-Al entrar por primera vez se carga un **escenario ficticio** con dos viajeros: de casa en Valencia a Incheon vía Madrid, vía Zúrich o en vuelo directo. Los tramos Seúl → Tokio → Valencia quedan sin cubrir a propósito. «Reiniciar · borrar datos locales» empieza de cero.
+Al entrar por primera vez se carga un **escenario ficticio** con dos viajeros: de casa en Valencia a Incheon vía Madrid, vía Zúrich o en vuelo directo. Los tramos Seúl → Tokio → Valencia quedan sin cubrir a propósito. «Archivo › Limpiar datos locales» empieza de cero.
 
-1. **Configura el viaje**: viajeros, moneda, equipaje, destinos obligatorios ordenados (ciudad y país y, opcionalmente, una ubicación concreta), fechas límite, noches mínimas y margen mínimo entre conexiones.
+1. **Configura el viaje** («Configurar»): nombre, viajeros, moneda, fechas, tipo de recorrido, origen y destinos obligatorios ordenados. El equipaje requerido, el margen mínimo de conexión y las estancias mínimas se fijan en el **Comparador**.
 2. **Añade ubicaciones** al catálogo. Ciudad, país y zona horaria se guardan solo en la ubicación. Se avisa de posibles duplicados (nombre, ciudad y país normalizados) sin fusionarlos.
 3. **Añade conexiones**: pulsa «+ Añadir conexión» y elige origen y destino sobre el grafo, o «Usar formulario». Si la conexión ya existe se selecciona para añadir una alternativa; si no, se abre su primera opción y no se guarda nada hasta aceptarla. El sentido inverso es otra conexión.
 4. **Revisa la cobertura** en el panel superior: _Sin cubrir_, _Parcialmente cubierto_ (hay opciones que salen del origen o llegan al destino, pero no un camino), _Cubierto_ (camino dirigido) o _Verificado_ (además, un camino con horarios fijos comprobados, equipaje suficiente y precio completo). Horarios, equipaje y coste se indican por separado. Pulsa un tramo para enfocarlo.
@@ -58,18 +58,18 @@ Al entrar por primera vez se carga un **escenario ficticio** con dos viajeros: d
 - Cada **tarjeta de nodo** muestra ciudad, desfase UTC, llegadas, salidas (primera y última hora; no implica disponibilidad continua) y «Desde origen»: el menor coste conocido del grupo sumando conexiones dirigidas. No es el precio de un itinerario verificado en el tiempo; si falta algún precio en todos los caminos aparece «Sin confirmar».
 - Cada opción tiene su **tarjeta de arista** con precio del grupo, salida, llegada en hora local y duración real. Línea continua: horario fijo; discontinua: servicio regular o bajo demanda.
 - Arrastra los nodos y las tarjetas de arista (o usa las flechas con un nodo enfocado). Las posiciones se guardan solas en el navegador y en el JSON, por id de ubicación (nodos) o de opción (tarjetas); se conservan al editar y no influyen en los cálculos; un nodo nuevo ocupa un hueco cercano a sus conexiones. Arrastra el fondo (o flechas) para desplazar; Ctrl/⌘ + rueda, pellizco o `+`/`-` para el zoom.
-- «Centrar grafo» solo ajusta desplazamiento y zoom. «Reorganizar grafo» redistribuye por niveles de izquierda a derecha y pide confirmación si has movido nodos a mano.
+- «Centrar grafo» solo ajusta desplazamiento y zoom. el selector «Distribución» (Automática, Horizontal, Vertical o Circular) fija cómo se reparte el grafo y «Reorganizar grafo» recalcula las posiciones del ámbito visible con ese modo; ambos piden confirmación si has movido nodos a mano y se pueden deshacer. La automática elige la mejor candidata por solapes, cruces, zoom y aprovechamiento del lienzo; en un viaje de ida y vuelta suele ser la circular (origen único, destinos en el perímetro por orden de visita). Cada ámbito (viaje completo o tramo) guarda sus posiciones. La distribución es solo visual: no crea conexiones ni cambia el optimizador.
 - Las aristas se trazan en ortogonal, con carriles propios, esquivando nodos y tarjetas. En grafos muy densos puede quedar algún cruce o tramo corto compartido, y el trazado tarda más (unos 2 s con 160 aristas).
-- Barra del grafo: «Vista lista», «Reorganizar grafo», «Centrar grafo» y zoom (auxiliares) y, juntos, «Añadir ubicación» y «Añadir conexión» (creación). El panel contextual solo ofrece acciones del elemento seleccionado. «Posiciones guardadas» es solo un indicador.
+- Barra del grafo: «Vista lista», «Distribución», «Reorganizar grafo», «Centrar grafo» y zoom (auxiliares) y, juntos, «Añadir ubicación» y «Añadir conexión» (creación). El panel contextual solo ofrece acciones del elemento seleccionado. «Posiciones guardadas» es solo un indicador.
 - «Vista lista» agrupa las mismas conexiones por ciudad de origen en urbanas, nacionales e internacionales.
-- Eliminar una ubicación muestra las conexiones y opciones afectadas; si es obligatoria hay que elegir una sustituta.
+- Eliminar una ubicación muestra las conexiones y opciones afectadas; si es obligatoria se conserva el destino (sin ubicación concreta asociada). Deshacer y rehacer (barra del grafo) revierten cualquier cambio guardado.
 
 ### Modal de edición de opciones
 
 El editor tiene tres pestañas con un único guardado:
 
 - **Transporte y horarios**: transporte, operador, servicio, tarifa, origen y destino, calendario propio en español y selectores separados de hora y minuto. Las horas son locales del extremo elegido. Escalas con ubicación, espera y alojamiento opcional. Duración total, en transporte y en espera calculadas.
-- **Equipaje**: cantidades por persona y por grupo, máximos opcionales, peso, dimensiones y precio de cada bulto extra. Los importes se calculan automáticamente. Los campos se organizan por tipo de equipaje y muestran su cobertura.
+- **Equipaje**: las cuatro categorías siempre visibles con su admisión (Permitido, No permitido, Sin confirmar); los detalles solo se piden si está permitido. Cantidades por persona y por grupo, máximos opcionales, peso, dimensiones y precio de cada bulto extra. Los importes se calculan automáticamente. Los campos se organizan por tipo de equipaje y muestran su cobertura.
 - **Precio y condiciones**: **modalidad de contratación** (solo este trayecto o ida y vuelta; ver «Ofertas comerciales»), tarifa, cargos calculados de equipaje y alojamiento, otros gastos, total del grupo, media por persona, URL de la oferta y notas. En caso de desglosar trayectos, un único selector permite cambiar de trayecto en las tres pestañas. Guarda todos los cambios a la vez; cancelar no modifica el viaje.
 
 ### Modelo de grafo
@@ -116,17 +116,17 @@ Las horas de los servicios flexibles se **estiman**: entre dos conexiones salen 
 - El tiempo de transporte se calcula restando los instantes UTC de salida inicial y llegada final; por tanto incluye automáticamente todas las escalas de una misma reserva. En el caso de varias reservas, se suman las esperas entre ellas, excepto las estancias previstas en los destinos obligatorios. La duración de las esperas declaradas se resta de la duración total para mostrar el tiempo en transporte. Si alguna espera se desconoce, el tiempo en transporte queda pendiente. Los hoteles asociados a una escala se incluyen una sola vez en el coste, junto a los hoteles independientes. No se conocen las horas exactas de cada escala si solo se indica la duración de la espera; el hotel se valida dentro del intervalo de la reserva cuando se conoce la zona de la escala y dentro del intervalo global del viaje.
 - El margen mínimo de conexión es configurable globalmente, antes de embarcar en cada opción y entre sus trayectos internos. No certifica una conexión aérea ni comprueba visados, cambios de aeropuerto, tiempos de seguridad, equipaje en tránsito o condiciones de reserva; estos deben contrastarse antes de comprar.
 - Se muestran precios pendientes y horarios sin comprobar en vez de asumir precio cero o compatibilidad. Un total completo se refiere a los conceptos registrados, no garantiza que estén incluidas todas las necesidades del viaje.
-- Los datos de ejemplo permanecen marcados como ficticios. «Reiniciar · borrar datos locales» borra las claves del planificador (viaje anterior, tema y copias de recuperación), restaura el tema claro y guarda una configuración nueva vacía. No borra los JSON ya descargados ni datos de otras aplicaciones. Exporta una copia antes de reiniciar.
+- Los datos de ejemplo permanecen marcados como ficticios. «Limpiar datos locales» borra las claves del planificador (viaje anterior, tema y copias de recuperación), restaura el tema claro y guarda una configuración nueva vacía. No borra los JSON ya descargados ni datos de otras aplicaciones. Exporta una copia antes de reiniciar.
 
 ## Persistencia local
 
-El viaje y el tema se guardan automáticamente en `localStorage` (claves `travel-planner-v1*`). Si el guardado falla (cuota agotada o almacenamiento bloqueado) se muestra un aviso. Antes de sobrescribir datos ilegibles o de un esquema anterior se conserva una copia `travel-planner-v1-recovery-<fecha>`. «Reiniciar · borrar datos locales» elimina, previa confirmación, solo las claves de la aplicación.
+El viaje y el tema se guardan automáticamente en `localStorage` (claves `travel-planner-v1*`). Si el guardado falla (cuota agotada o almacenamiento bloqueado) se muestra un aviso. Antes de sobrescribir datos ilegibles o de un esquema anterior se conserva una copia `travel-planner-v1-recovery-<fecha>`. «Archivo › Limpiar datos locales» elimina, previa confirmación, solo las claves de la aplicación.
 
 ## Importación y exportación JSON
 
 «Exportar» descarga el viaje completo, con catálogo y distribución gráfica. «Importar» valida el fichero entero y sustituye el viaje solo previa confirmación.
 
-El **esquema JSON** actual es el 4 (independiente de la versión 1.0.0 de la aplicación): añade `offers`, `standalone` por opción y posiciones de tarjetas en `layout`. Los esquemas 1 a 3 se convierten al importar; el 3 solo recibe `standalone: true` y `offers: []` (`js/domain/legacy-import.js`):
+El **esquema JSON** actual es el 5 (independiente de la versión 1.0.0 de la aplicación): añade `filters` (ámbito, equipaje requerido, presupuesto, duración, transbordos, conexión mínima, estancias por destino, medios, horarios, orden) e `itinerary`; el 4 incorporó `offers`, `standalone` y `layout`; sin cambiar de esquema se añaden `layoutMode` y `legLayouts` (opcionales al importar). Los esquemas 1 a 4 se convierten al importar; el 4 mueve `requirements`, `groupRequirements`, `sort`, `route.minConnection` y los `minNights` de cada parada a `filters` (`js/domain/legacy-import.js`):
 
 - Cada extremo con estación pasa a una ubicación; sin estación se crea una **provisional** («pendiente de confirmar»). Se conservan horarios, precios, equipaje, escalas, alojamientos, notas y enlaces.
 - No se inventan desplazamientos. Si antes se enlazaban reservas en estaciones distintas de una ciudad (llegar a ICN y salir de GMP), ahora hay que añadir esa conexión: hasta entonces habrá menos combinaciones.
@@ -149,7 +149,8 @@ js/
 │   ├── graph.js     Multigrafo, cobertura y combinaciones
 │   ├── offers.js    Ofertas comerciales y precio de un itinerario
 │   ├── schedule.js  Estimación de horarios flexibles
-│   ├── layout.js    Distribución por niveles y hueco para nodos nuevos
+│   ├── layout.js    Distribución horizontal, vertical, circular y automática, y hueco para nodos nuevos
+│   ├── layout-metrics.js Solapes, cruces, zoom y aprovechamiento que puntúan cada distribución
 │   ├── routing.js   Situación de tarjetas y trazado ortogonal de aristas
 │   ├── graph-info.js Valores informativos de las tarjetas
 │   └── index.js     Fachada pública del dominio
@@ -172,7 +173,7 @@ Reglas para mantener la separación:
 
 ## Validación y pruebas
 
-Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las cuatro E2E recorren configuración y comparación, el editor gráfico, persistencia con exportación e importación y el alta de una oferta de ida y vuelta. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
+Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las cuatro E2E (Playwright) recorren configuración y comparación, el editor gráfico, persistencia con exportación e importación y el alta de una oferta de ida y vuelta. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
 
 ## Privacidad y limitaciones conocidas
 

@@ -3,6 +3,7 @@ import * as M from "../../domain/index.js";
 import { $ } from "./dom.js";
 import { state } from "../state/state.js";
 import { esc } from "./format.js";
+import { nightsText } from "../forms/trip.js";
 
 export function dateAttrs(min, max = "", withTime = false) {
   return (
@@ -30,6 +31,8 @@ export function tripConfigBounds() {
     first.min = M.today();
     first.max = last.value || "";
     last.min = first.value > M.today() ? first.value : M.today();
+    const el = $("trip-nights");
+    if (el) el.textContent = nightsText({ earliestDate: first.value, latestDate: last.value });
   }
 }
 

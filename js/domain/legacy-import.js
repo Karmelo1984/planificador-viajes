@@ -4,13 +4,14 @@ import { GEO } from "./countries.js";
 import {
   newBag,
   newConnection,
+  newFilters,
   newLayover,
   newLocation,
   newRoute,
   newSchedule,
   SCHEMA_VERSION,
 } from "./factories.js";
-import { knownCountry, locationKey, node, nodeKey } from "./places.js";
+import { knownCountry, locationKey, node, nodeKey, stayKey } from "./places.js";
 import { effectiveOffset, effectiveZone, zoneFor } from "./time.js";
 import { normalize, number, splitStation } from "./utils.js";
 import { validateTrip } from "./validation.js";
@@ -63,7 +64,10 @@ function inferRoute(stages) {
   if (!stages.length || !chain) return route;
   route.stops = [
     node(stages[0].origin, stages[0].originCountry),
-    ...stages.map((s) => node(s.destination, s.destinationCountry, s.minNights ?? 0)),
+    ...stages.map((s) => ({
+      ...node(s.destination, s.destinationCountry),
+      minNights: s.minNights ?? 0,
+    })),
   ];
   const { stops } = route;
   if (
@@ -115,6 +119,7 @@ function migrateBag(old) {
   const bag = Object.fromEntries(
     Object.entries(newBag()).map(([k, v]) => [k, Object.hasOwn(old, k) ? old[k] : v]),
   );
+
   const text = old.dimensions ?? "",
     dims =
       typeof text === "string" &&
@@ -279,6 +284,44 @@ function migrateV2(data) {
 function migrateV3(data) {
   for (const c of list(data.connections)) for (const o of list(c.options)) o.standalone ??= true;
   data.offers = [];
+  data.schemaVersion = 4;
+  return data;
+}
+
+/**
+ * Esquema 4 → 5: equipaje, tiempo mínimo de conexión, estancias y orden pasan de la definición
+ * del viaje a los filtros del comparador, conservando sus valores.
+ */
+function migrateV4(data) {
+  const filters = newFilters(),
+    route = isObject(data.route) ? data.route : {};
+  for (const [key, source] of [
+    ["requirements", data.requirements],
+    ["groupRequirements", data.groupRequirements],
+  ])
+    if (isObject(source))
+      for (const k of Object.keys(BAGS))
+        if (Number.isInteger(source[k])) filters[key][k] = source[k];
+  if (Number.isInteger(route.minConnection)) filters.minConnection = route.minConnection;
+  for (const stop of list(route.stops)) {
+    if (Number.isInteger(stop.minNights) && stop.minNights > 0 && stop.city && stop.country)
+      filters.stays[stayKey(stop)] = stop.minNights;
+    delete stop.minNights;
+  }
+  if (typeof data.sort === "string")
+    filters.sort =
+      data.sort === "price" ||
+      data.sort === "duration" ||
+      data.sort === "baggage" ||
+      data.sort === "nights"
+        ? data.sort
+        : "price";
+  data.filters = filters;
+  data.itinerary = null;
+  delete route.minConnection;
+  delete data.requirements;
+  delete data.groupRequirements;
+  delete data.sort;
   data.schemaVersion = SCHEMA_VERSION;
   return data;
 }
@@ -286,9 +329,10 @@ function migrateV3(data) {
 /** Frontera de entrada (fichero o almacenamiento): migra lo antiguo y valida siempre. */
 export function importTrip(data) {
   const version = data?.schemaVersion;
-  if (![1, 2, 3].includes(version)) return validateTrip(data);
+  if (![1, 2, 3, 4].includes(version)) return validateTrip(data);
   let copy = structuredClone(data);
   if (version === 1) copy = migrateV1(copy);
   if (version <= 2) copy = migrateV2(copy);
-  return validateTrip(migrateV3(copy));
+  if (version <= 3) copy = migrateV3(copy);
+  return validateTrip(migrateV4(copy));
 }

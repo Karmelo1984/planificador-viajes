@@ -10,6 +10,7 @@ import {
   MAX_TRAVELERS,
   MAX_URL_LENGTH,
 } from "../constants/limits.js";
+import { LAYOUT_MODES } from "./layout.js";
 import { LOCATION_TYPES, MODES, SCHEDULE_TYPES, WEEKDAYS } from "../constants/transport.js";
 import { BAGS } from "../constants/baggage.js";
 import { CURRENCIES } from "../constants/money.js";
@@ -24,8 +25,63 @@ import { syncTrip } from "./sync.js";
 
 const onlyKeys = (value, model) => Object.keys(value).every((k) => Object.hasOwn(model, k));
 
+const SORTS = ["price", "duration", "transfers", "baggage", "nights"];
+const limit = (v, max) => v === null || (Number.isFinite(v) && v >= 0 && v <= max);
+const count = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
+
+function validFilters(f) {
+  const bags = (o) => !!o && onlyKeys(o, BAGS) && Object.keys(BAGS).every((k) => count(o[k]));
+  return (
+    !!f &&
+    bags(f.requirements) &&
+    bags(f.groupRequirements) &&
+    (f.scope === "all" || (Number.isInteger(f.scope) && f.scope >= 0 && f.scope < 100)) &&
+    limit(f.maxBudget, 1e9) &&
+    limit(f.maxDuration, 1e6) &&
+    (f.maxTransfers === null || count(f.maxTransfers)) &&
+    Number.isInteger(f.minConnection) &&
+    f.minConnection >= 0 &&
+    f.minConnection <= 1440 &&
+    !!f.stays &&
+    typeof f.stays === "object" &&
+    Object.values(f.stays).every((n) => Number.isInteger(n) && n >= 0 && n <= 365) &&
+    Array.isArray(f.modes) &&
+    f.modes.every((m) => Object.hasOwn(MODES, m)) &&
+    ["any", "confirmed"].includes(f.schedule) &&
+    ["any", "noconflict", "compatible"].includes(f.baggage) &&
+    SORTS.includes(f.sort)
+  );
+}
+
+const validItinerary = (i) =>
+  i === null ||
+  (!!i &&
+    typeof i.id === "string" &&
+    i.id.length > 0 &&
+    i.id.length <= 20000 &&
+    (i.scope === "all" || (Number.isInteger(i.scope) && i.scope >= 0 && i.scope < 100)));
+
 /** Lanza Error si el viaje no es seguro. */
+const validLayout = (l) =>
+  !!l &&
+  typeof l === "object" &&
+  Object.values(l).every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+
+/** Solo se conservan las coordenadas y la marca manual: nada más llega al dibujo del grafo. */
+const cleanLayout = (l) =>
+  Object.fromEntries(
+    Object.entries(l).map(([k, p]) => [
+      k,
+      p.manual === true ? { x: p.x, y: p.y, manual: true } : { x: p.x, y: p.y },
+    ]),
+  );
+
 export function validateTrip(data) {
+  // Los viajes guardados antes de existir estas preferencias reciben sus valores iniciales.
+  if (data && typeof data === "object") {
+    data.legLayouts ??= {};
+    data.layoutMode ??= "auto";
+  }
   const str = (v, max = 2000) => typeof v === "string" && v.length <= max;
   const nonnegative = (v) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0);
   const qty = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100);
@@ -56,32 +112,24 @@ export function validateTrip(data) {
     data.travelers < 1 ||
     data.travelers > MAX_TRAVELERS ||
     !CURRENCIES.includes(data.currency) ||
-    !data.requirements ||
-    !onlyKeys(data.requirements, BAGS) ||
-    !Object.keys(BAGS).every((k) => qty(data.requirements[k]) && data.requirements[k] !== null) ||
-    !data.groupRequirements ||
-    !onlyKeys(data.groupRequirements, BAGS) ||
-    !Object.keys(BAGS).every(
-      (k) => qty(data.groupRequirements[k]) && data.groupRequirements[k] !== null,
-    ) ||
     !Array.isArray(data.locations) ||
     data.locations.length > MAX_LOCATIONS ||
     !Array.isArray(data.connections) ||
     data.connections.length > MAX_CONNECTIONS ||
     !Array.isArray(data.offers) ||
     data.offers.length > MAX_OFFERS ||
-    !data.layout ||
-    typeof data.layout !== "object" ||
-    !Object.values(data.layout).every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) ||
-    !["price", "duration", "baggage", "nights"].includes(data.sort)
+    !validLayout(data.layout) ||
+    !data.legLayouts ||
+    typeof data.legLayouts !== "object" ||
+    !Object.entries(data.legLayouts).every(([k, l]) => /^\d{1,2}$/.test(k) && validLayout(l)) ||
+    !Object.hasOwn(LAYOUT_MODES, data.layoutMode) ||
+    !validFilters(data.filters) ||
+    !validItinerary(data.itinerary)
   )
     throw new Error("Formato de viaje o versión de esquema no válidos.");
-  // Solo se conservan las coordenadas y la marca manual: nada más llega al dibujo del grafo.
-  data.layout = Object.fromEntries(
-    Object.entries(data.layout).map(([k, p]) => [
-      k,
-      p.manual === true ? { x: p.x, y: p.y, manual: true } : { x: p.x, y: p.y },
-    ]),
+  data.layout = cleanLayout(data.layout);
+  data.legLayouts = Object.fromEntries(
+    Object.entries(data.legLayouts).map(([k, l]) => [k, cleanLayout(l)]),
   );
   const route = data.route;
   if (
@@ -90,21 +138,11 @@ export function validateTrip(data) {
     !Array.isArray(route.stops) ||
     route.stops.length > 50 ||
     !route.stops.every(
-      (x) =>
-        x &&
-        named(x.city) &&
-        country(x.country) &&
-        Number.isInteger(x.minNights) &&
-        x.minNights >= 0 &&
-        x.minNights <= 365 &&
-        str(x.locationId ?? "", 200),
+      (x) => x && named(x.city) && country(x.country) && str(x.locationId ?? "", 200),
     ) ||
     !day(route.earliestDate) ||
     !day(route.latestDate) ||
-    (route.earliestDate && route.latestDate && route.latestDate < route.earliestDate) ||
-    !Number.isInteger(route.minConnection) ||
-    route.minConnection < 0 ||
-    route.minConnection > 1440
+    (route.earliestDate && route.latestDate && route.latestDate < route.earliestDate)
   )
     throw new Error("Configuración de ruta no válida.");
   const locations = new Set();

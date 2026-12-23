@@ -1,12 +1,14 @@
 /** Editor gráfico: multigrafo de ubicaciones en SVG. */
 import * as M from "../../domain/index.js";
 import { $ } from "../utils/dom.js";
-import { state } from "../state/state.js";
-import { count, duration, esc, money } from "../utils/format.js";
+import { activeLayout, state } from "../state/state.js";
+import { duration, esc, money } from "../utils/format.js";
 import { optionSummary } from "./summary.js";
-import { legName } from "./route.js";
 import { cardText, ensureLayout, graphModel } from "./graph-model.js";
 import { registerTipParams, tipText } from "../components/tooltip.js";
+
+/** Alto en píxeles de la leyenda superpuesta al lienzo. */
+const LEGEND_HEIGHT = 60;
 
 let routeKey, routes, bounds, last;
 
@@ -183,13 +185,23 @@ function nodeMarkup(node, classes) {
     node.height +
     '" rx="10"/>' +
     cardText(node.card, esc) +
-    "</g>"
+    '<circle class="node-handle" data-link="' +
+    esc(l.id) +
+    '" cx="' +
+    node.width +
+    '" cy="' +
+    node.height / 2 +
+    '" r="7"><title>Arrastra para crear una conexión</title></circle></g>'
   );
 }
+
+/** Nivel de detalle según el zoom: «overview», «normal» o «detail». */
+export const detailLevel = (k) => (k < 0.65 ? "overview" : k > 1.1 ? "detail" : "normal");
 
 export function applyViewport() {
   const { x, y, k } = state.viewport;
   $("graph-content").setAttribute("transform", `translate(${x} ${y}) scale(${k})`);
+  $("graph").dataset.detail = detailLevel(k);
   $("zoom-level").textContent = Math.round(k * 100) + " %";
 }
 
@@ -197,15 +209,15 @@ export function zoom(factor, center) {
   const v = state.viewport,
     svg = $("graph"),
     c = center || { x: (svg.clientWidth || 0) / 2, y: (svg.clientHeight || 0) / 2 },
-    k = Math.min(2, Math.max(0.2, v.k * factor));
+    k = Math.min(2, Math.max(0.05, v.k * factor));
   v.x = c.x - ((c.x - v.x) / v.k) * k;
   v.y = c.y - ((c.y - v.y) / v.k) * k;
   v.k = k;
   applyViewport();
 }
 
-/** Encuadra los nodos indicados (o el grafo completo). No mueve ningún nodo. */
-export function fit(ids, minZoom = 0.2) {
+/** Encuadra los nodos indicados (o el grafo completo). No mueve ningún nodo ni fija un zoom mínimo. */
+export function fit(ids) {
   const svg = $("graph"),
     width = svg.clientWidth,
     height = svg.clientHeight;
@@ -216,12 +228,13 @@ export function fit(ids, minZoom = 0.2) {
   const x = Math.min(...boxes.map((b) => b.x)) - 30,
     y = Math.min(...boxes.map((b) => b.y)) - 30,
     w = Math.max(...boxes.map((b) => b.x + b.width)) + 30 - x,
-    // Margen inferior para la leyenda.
-    h = Math.max(...boxes.map((b) => b.y + b.height)) + 80 - y,
-    k = Math.max(minZoom, Math.min(1.2, width / w, height / h));
+    h = Math.max(...boxes.map((b) => b.y + b.height)) + 30 - y,
+    // La leyenda ocupa el borde inferior del lienzo, con independencia del zoom.
+    usable = height - LEGEND_HEIGHT,
+    k = Math.min(1.2, width / w, usable / h);
   state.viewport = {
     x: Math.max(0, (width - w * k) / 2) - x * k,
-    y: (height - h * k) / 2 - y * k,
+    y: (usable - h * k) / 2 - y * k,
     k,
   };
   applyViewport();
@@ -229,16 +242,29 @@ export function fit(ids, minZoom = 0.2) {
 
 export function renderGraph() {
   const { trip, selection } = state,
-    cov = state.comparison.coverage,
+    cov = state.coverage,
     focus = state.focusLeg === null ? null : cov.legs[state.focusLeg],
     selected =
       selection?.type === "connection" && trip.connections.find((c) => c.id === selection.id),
     offer = selection?.type === "offer" && trip.offers.find((o) => o.id === selection.id),
     members = new Set(offer ? offer.optionIds : []),
-    model = graphModel(trip);
-  ensureLayout(trip, model);
-  const placed = model.nodes.map((n) => ({ ...n, x: trip.layout[n.id].x, y: trip.layout[n.id].y })),
-    paths = route(placed, model.edges);
+    layout = activeLayout(),
+    model = graphModel(trip, layout),
+    svg = $("graph");
+  ensureLayout(trip, model, {
+    leg: state.focusLeg,
+    focus,
+    size: { width: svg.clientWidth, height: svg.clientHeight },
+  });
+  // Cada ámbito traza solo sus elementos, con sus propias posiciones guardadas.
+  const shown = focus
+      ? {
+          nodes: model.nodes.filter((n) => focus.nodeIds.includes(n.id)),
+          edges: model.edges.filter((e) => focus.connectionIds.includes(e.c.id)),
+        }
+      : model,
+    placed = shown.nodes.map((n) => ({ ...n, x: layout[n.id].x, y: layout[n.id].y })),
+    paths = route(placed, shown.edges);
   const nodes = placed.map((n) => {
     const l = n.location,
       chosen =
@@ -248,11 +274,10 @@ export function renderGraph() {
       n,
       (n.role ? " " + (n.role === "Origen" ? "origin" : "destination") : "") +
         (chosen ? " selected" : "") +
-        (l.provisional ? " pending" : "") +
-        (focus && !focus.nodeIds.includes(l.id) ? " dimmed" : ""),
+        (l.provisional ? " pending" : ""),
     );
   });
-  const items = model.edges.map((e, i) => {
+  const items = shown.edges.map((e, i) => {
     const { c, option } = e,
       chosen = selection?.type === "connection" && selection.id === c.id,
       names = M.locationById(trip, c.fromId).name + " → " + M.locationById(trip, c.toId).name;
@@ -263,13 +288,12 @@ export function renderGraph() {
         (chosen ? " selected" : "") +
         (chosen && option && selection.optionId === option.id ? " current" : "") +
         (option ? (e.card.info.flexible ? " flexible" : "") : " pending") +
-        (option && members.has(option.id) ? " offer-member" : "") +
-        (focus && !focus.connectionIds.includes(c.id) ? " dimmed" : ""),
+        (option && members.has(option.id) ? " offer-member" : ""),
       title: tipText(option ? "graph.edge" : "graph.edgeEmpty", edgeParams(option, names)),
       params: edgeParams(option, names),
     };
   });
-  last = { model, items };
+  last = { model: shown, items };
   bounds = {
     nodes: new Map(placed.map((n) => [n.id, n])),
     all: [
@@ -282,29 +306,22 @@ export function renderGraph() {
     items.map(lineMarkup).join("") +
     nodes.join("") +
     items.map((i) => tagMarkup(i, offer)).join("");
-  const leg = focus || cov.legs[0];
-  $("graph-subtitle").textContent =
-    (leg
-      ? legName(leg) + " · " + count(leg.routeCount, "ruta posible", "rutas posibles")
-      : count(trip.locations.length, "ubicación", "ubicaciones") +
-        " · " +
-        count(trip.connections.length, "conexión", "conexiones")) +
-    " · " +
-    count(trip.travelers, "viajero", "viajeros") +
-    " · Horas locales · Precios del grupo";
   $("positions-status").hidden = !(
     state.positionsSaved &&
     state.storageAvailable &&
     trip.locations.length
   );
+  $("layout-mode").value = trip.layoutMode;
   $("graph-empty").hidden = trip.locations.length > 0;
   $("graph-view").hidden = state.graphMode !== "graph";
   $("list-view").hidden = state.graphMode !== "list";
   $("view-mode").textContent = state.graphMode === "graph" ? "Vista lista" : "Vista grafo";
-  // Al abrir no se baja de 0,5 para que se pueda leer; «Centrar grafo» encuadra todo.
-  if (state.fitPending) fit(undefined, 0.5);
+  if (state.fitPending) fit();
   else applyViewport();
 }
+
+/** Caja actual de un nodo del lienzo. */
+export const nodeBox = (id) => bounds.nodes.get(id);
 
 /** Posición actual de la tarjeta de una arista (para moverla a mano). */
 export const labelAt = (id) => last?.items.find((i) => i.id === id)?.label;

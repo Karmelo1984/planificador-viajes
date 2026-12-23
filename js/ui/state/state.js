@@ -1,6 +1,9 @@
 /* Estado mutable de la interfaz: único punto compartido entre vistas y formularios. */
+import { layoutFor } from "../../domain/layout.js";
+
 const initialState = () => ({
   trip: null,
+  /** Espacio de trabajo: "plan", "compare" o "itinerary". */
   view: "plan",
   /** "graph" o "list": dos vistas del mismo modelo. */
   graphMode: "graph",
@@ -16,6 +19,10 @@ const initialState = () => ({
   selectedCombination: null,
   page: 0,
   comparison: { results: [], potential: 0, rejected: 0 },
+  /** Cobertura del viaje completo, independiente del ámbito del comparador. */
+  coverage: null,
+  /** Resolución del itinerario elegido: {combination, partial, valid} o null. */
+  itinerary: null,
   modalSave: null,
   /** Reglas de dominio del diálogo abierto y si ya se intentó guardar. */
   dialogCheck: null,
@@ -35,3 +42,6 @@ const initialState = () => ({
 export const state = initialState();
 
 export const resetState = () => Object.assign(state, initialState());
+
+/** Posiciones del ámbito que se está viendo (viaje completo o tramo enfocado). */
+export const activeLayout = () => layoutFor(state.trip, state.focusLeg);

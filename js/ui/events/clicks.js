@@ -1,4 +1,4 @@
-import { select } from "../state/store.js";
+import { changed, closePanel, select } from "../state/store.js";
 import { connectionForm } from "../forms/connection.js";
 import { deleteLocation, editLocation } from "../forms/location.js";
 import { fit } from "../views/graph.js";
@@ -12,7 +12,7 @@ import { refreshTripDraft } from "../forms/trip.js";
 import { editHotel } from "../forms/hotel.js";
 import { state } from "../state/state.js";
 import * as M from "../../domain/index.js";
-import { renderComparison } from "../views/comparison.js";
+import { renderResults } from "../views/comparison.js";
 /* Delegación de los botones generados por las vistas (atributo data-action). */
 export function bindClicks() {
   document.addEventListener("click", (event) => {
@@ -21,7 +21,7 @@ export function bindClicks() {
       const row = event.target.closest("[data-combo]");
       if (row && row.tagName === "TR") {
         state.selectedCombination = row.dataset.combo;
-        renderComparison();
+        renderResults();
       }
       return;
     }
@@ -80,11 +80,31 @@ export function bindClicks() {
         break;
       case "focus-leg": {
         const i = d.leg === undefined ? null : Number(d.leg);
+        // En el comparador el tramo es el ámbito de la comparación; en la planificación, del grafo.
+        if (state.view === "compare") {
+          state.trip.filters.scope = i === null ? "all" : i;
+          changed();
+          break;
+        }
         state.focusLeg = state.focusLeg === i ? null : i;
         state.view = "plan";
         state.graphMode = "graph";
         render();
-        fit(state.comparison.coverage.legs[state.focusLeg]?.nodeIds);
+        fit(state.coverage.legs[state.focusLeg]?.nodeIds);
+        break;
+      }
+      case "close-panel":
+        closePanel();
+        break;
+      case "go-compare":
+        state.view = "compare";
+        render();
+        break;
+      case "choose-itinerary": {
+        const scope = state.trip.filters.scope;
+        state.trip.itinerary = { id: d.combo, scope };
+        state.view = "itinerary";
+        changed("Itinerario seleccionado.");
         break;
       }
       case "add-option":
@@ -161,15 +181,15 @@ export function bindClicks() {
         break;
       case "show-combo":
         state.selectedCombination = d.combo;
-        renderComparison();
+        renderResults();
         break;
       case "prev-page":
         state.page = Math.max(0, state.page - 1);
-        renderComparison();
+        renderResults();
         break;
       case "next-page":
         state.page++;
-        renderComparison();
+        renderResults();
         break;
     }
   });

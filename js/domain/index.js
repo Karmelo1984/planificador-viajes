@@ -1,7 +1,7 @@
 /* API pública del dominio: la interfaz y las pruebas solo importan desde aquí. */
 export { GEO } from "./countries.js";
 export { MODES, LOCATION_TYPES, SCHEDULE_TYPES, WEEKDAYS } from "../constants/transport.js";
-export { BAGS } from "../constants/baggage.js";
+export { BAGS, BAG_ADMISSION } from "../constants/baggage.js";
 export { CURRENCIES } from "../constants/money.js";
 export { MAX_URL_LENGTH } from "../constants/limits.js";
 export {
@@ -12,13 +12,33 @@ export {
   locationById,
   matchesStop,
   knownCountry,
+  stayKey,
 } from "./places.js";
 export { syncTrip, applyEndpoints } from "./sync.js";
 export { isFlexible, waitEstimate } from "./schedule.js";
-export { autoLayout, placeMissing } from "./layout.js";
+export { LAYOUT_MODES, autoLayout, layoutCandidates, layoutFor, placeMissing } from "./layout.js";
 export { routeEdges, overlaps, CELL } from "./routing.js";
 export { nodeInfo, edgeInfo, shortDay } from "./graph-info.js";
-export { startIds, coverage, combine, rank, DISCARD_REASONS, LEG_STATUS } from "./graph.js";
+export { analysisTrip } from "./scope.js";
+export {
+  compare,
+  applyFilters,
+  sortResults,
+  highlights,
+  emptyReasons,
+  resolveItinerary,
+  transferCount,
+  bagState,
+} from "./analysis.js";
+export {
+  startIds,
+  routeSequence,
+  coverage,
+  combine,
+  rank,
+  DISCARD_REASONS,
+  LEG_STATUS,
+} from "./graph.js";
 export { decimals, price, sumMoney } from "./money.js";
 export {
   zoneCandidates,
@@ -32,6 +52,7 @@ export {
   utcMillis,
   addDays,
   nights,
+  spanMinutes,
   segmentDuration,
   formatDay,
 } from "./time.js";
@@ -40,6 +61,7 @@ export {
   newLayover,
   selectedBags,
   newBag,
+  newFilters,
   newTrip,
   SCHEMA_VERSION,
   newLocation,
@@ -52,6 +74,7 @@ export {
 } from "./factories.js";
 export {
   requiredBagTotal,
+  bagAdmission,
   bagCounts,
   bagExtraCost,
   bagCoverage,

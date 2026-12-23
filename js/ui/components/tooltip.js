@@ -3,7 +3,7 @@ import { TIPS } from "../../constants/tooltips.js";
 import { fill } from "../../constants/messages.js";
 
 /** Espera antes de mostrar la ayuda con ratón o teclado, para no molestar al usar la interfaz. */
-const TIP_DELAY_MS = 1500;
+const TIP_DELAY_MS = 600;
 
 const providers = new Map();
 

@@ -1,9 +1,13 @@
 /** Ratón, tacto y teclado sobre el lienzo del grafo. */
 import { $ } from "../utils/dom.js";
-import { state } from "../state/state.js";
+import { activeLayout, state } from "../state/state.js";
 import { save } from "../state/storage.js";
 import { select } from "../state/store.js";
-import { applyViewport, labelAt, renderGraph, zoom } from "../views/graph.js";
+import * as M from "../../domain/index.js";
+import { editLocation } from "../forms/location.js";
+import { openConnection } from "../forms/connection.js";
+import { editOption } from "../forms/option/draft.js";
+import { applyViewport, labelAt, nodeBox, renderGraph, zoom } from "../views/graph.js";
 
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -20,7 +24,7 @@ function refocus(selector) {
 
 /** Mueve un nodo (id de ubicación) o la tarjeta de una arista (id de su opción). */
 function moveItem(id, x, y) {
-  state.trip.layout[id] = { x: Math.round(x), y: Math.round(y), manual: true };
+  activeLayout()[id] = { x: Math.round(x), y: Math.round(y), manual: true };
   state.positionsSaved = false;
   renderGraph();
 }
@@ -30,11 +34,71 @@ function savePositions() {
   renderGraph();
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Coordenadas del lienzo (sin zoom ni desplazamiento) bajo un evento de puntero. */
+function canvasPoint(svg, e) {
+  const box = svg.getBoundingClientRect(),
+    { x, y, k } = state.viewport;
+  return { x: (e.clientX - box.left - x) / k, y: (e.clientY - box.top - y) / k };
+}
+
+/** Punto de conexión (borde derecho, centro vertical) de la tarjeta de una ubicación. */
+const handlePoint = (id) => {
+  const n = nodeBox(id);
+  return { x: n.x + n.width, y: n.y + n.height / 2 };
+};
+
 export function bindGraph() {
   const svg = $("graph");
-  let drag = null;
+  let drag = null,
+    preview = null;
+  const endLink = () => {
+    preview?.remove();
+    preview = null;
+    drag = null;
+  };
+  // En captura y antes que el resto: Escape cancela el arrastre sin cerrar el panel.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || !drag?.link) return;
+      e.stopImmediatePropagation();
+      endLink();
+    },
+    true,
+  );
+  // El grafo se repinta al seleccionar y sustituye los elementos: el doble clic nativo no llega.
+  let lastTap = null;
+  const doubleTap = (key) => {
+    const now = Date.now(),
+      twice = lastTap?.key === key && now - lastTap.at < 400;
+    lastTap = twice ? null : { key, at: now };
+    return twice;
+  };
+  const edit = ({ id, edge }) => {
+    if (id) {
+      const l = M.locationById(state.trip, id);
+      if (l) editLocation(l);
+    } else {
+      const c = state.trip.connections.find((x) => x.id === edge.connection),
+        o = c?.options.find((x) => x.id === edge.option);
+      if (c) editOption(c, o ?? null);
+    }
+  };
   svg.addEventListener("pointerdown", (e) => {
     if (e.button) return;
+    const handle = e.target.closest?.("[data-link]");
+    if (handle) {
+      const from = activeLayout()[handle.dataset.link];
+      if (!from) return;
+      drag = { link: handle.dataset.link, moved: false };
+      preview = document.createElementNS(SVG_NS, "path");
+      preview.setAttribute("class", "link-preview");
+      $("graph-content").append(preview);
+      svg.setPointerCapture?.(e.pointerId);
+      return;
+    }
     const node = e.target.closest?.("[data-node]"),
       badge = e.target.closest?.("[data-offer]"),
       tag = !badge && e.target.closest?.(".edge-tag"),
@@ -48,7 +112,7 @@ export function bindGraph() {
       offer: badge?.dataset.offer,
       edge: edge && { connection: edge.dataset.connection, option: edge.dataset.option },
       origin: id
-        ? { ...(node ? state.trip.layout[id] : labelAt(id)) }
+        ? { ...(node ? activeLayout()[id] : labelAt(id)) }
         : { x: state.viewport.x, y: state.viewport.y },
       moved: false,
     };
@@ -56,6 +120,13 @@ export function bindGraph() {
   });
   svg.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    if (drag.link) {
+      const a = handlePoint(drag.link),
+        b = canvasPoint(svg, e);
+      drag.moved = true;
+      preview.setAttribute("d", `M${a.x} ${a.y} L${b.x} ${b.y}`);
+      return;
+    }
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
@@ -67,18 +138,37 @@ export function bindGraph() {
       applyViewport();
     }
   });
-  svg.addEventListener("pointerup", () => {
+  svg.addEventListener("pointerup", (e) => {
     const done = drag;
+    if (done?.link) {
+      endLink();
+      if (!done.moved) return;
+      const hit = document.elementFromPoint?.(e.clientX, e.clientY)?.closest?.("[data-node]"),
+        target = hit?.dataset.node;
+      if (target === done.link) return;
+      if (target) openConnection(done.link, target);
+      else
+        editLocation(null, {
+          at: canvasPoint(svg, e),
+          then: (l) => openConnection(done.link, l.id),
+        });
+      return;
+    }
     drag = null;
     if (!done) return;
     if (done.moved) {
       if (done.id) savePositions();
     } else if (done.offer) activateOffer(done.offer);
-    else if (done.edge) activateEdge(done.edge);
-    else if (done.id) activateNode(done.id);
-    else if (state.selection) select(null);
+    else if (done.edge) {
+      activateEdge(done.edge);
+      if (doubleTap(done.edge.connection + "/" + done.edge.option)) edit({ edge: done.edge });
+    } else if (done.id) {
+      activateNode(done.id);
+      if (doubleTap(done.id)) edit({ id: done.id });
+    } else if (state.selection) select(null);
   });
   svg.addEventListener("pointercancel", () => {
+    if (drag?.link) return endLink();
     if (drag?.id && drag.moved) savePositions();
     drag = null;
   });
@@ -115,7 +205,7 @@ export function bindGraph() {
       const [x, y] = ARROWS[e.key];
       if (node) {
         const id = node.dataset.node,
-          p = state.trip.layout[id];
+          p = activeLayout()[id];
         moveItem(id, p.x + x * 20, p.y + y * 20);
         savePositions();
         refocus('[data-node="' + id + '"]');

@@ -12,7 +12,7 @@ export const nodeKey = (city, country) => String(country || "") + "|" + normaliz
 /** Clave para avisar de posibles duplicados del catálogo; nunca fusiona nada. */
 export const locationKey = (l) => nodeKey(l.city, l.country) + "|" + normalize(l.name);
 
-export const node = (city, country, minNights = 0) => ({ city, country, minNights });
+export const node = (city, country) => ({ city, country });
 
 export const locationById = (trip, id) => trip.locations.find((l) => l.id === id);
 
@@ -21,6 +21,9 @@ export const matchesStop = (location, stop) =>
   stop.locationId
     ? location.id === stop.locationId
     : nodeKey(location.city, location.country) === nodeKey(stop.city, stop.country);
+
+/** Clave de los criterios por destino (estancias): ciudad y país, estable aunque cambie la ubicación. */
+export const stayKey = (stop) => nodeKey(stop.city, stop.country);
 
 const stopKey = (stop) => stop.locationId || nodeKey(stop.city, stop.country);
 
@@ -34,9 +37,7 @@ export const routeReady = (route) =>
 
 export function requiredStops(route) {
   if (!routeReady(route)) return [];
-  return route.kind === "roundtrip"
-    ? [...route.stops, { ...route.stops[0], minNights: 0 }]
-    : route.stops;
+  return route.kind === "roundtrip" ? [...route.stops, { ...route.stops[0] }] : route.stops;
 }
 
 /** El siguiente trayecto sale de la ciudad a la que llega el anterior. */

@@ -79,7 +79,7 @@ test("descarta colisiones de fechas y conserva el recuento exacto", () => {
 });
 test("descarta estancias mínimas incumplidas", () => {
   const t = cityTrip();
-  t.route.stops[1].minNights = 4;
+  t.filters.stays[M.stayKey(t.route.stops[1])] = 4;
   const r = M.combine(t, fixedNow);
   assert.equal(r.results.length, 0);
   assert.equal(r.rejected, 12);
@@ -195,8 +195,8 @@ function edge(trip, from, fc, to, tc, depart, arrive, price, zoneA, zoneB) {
 function graphTrip(
   kind = "oneway",
   stops = [
-    { city: "Valencia", country: "ES", minNights: 0 },
-    { city: "Seúl", country: "KR", minNights: 0 },
+    { city: "Valencia", country: "ES" },
+    { city: "Seúl", country: "KR" },
   ],
 ) {
   const t = M.newTrip();
@@ -229,15 +229,16 @@ test("encuentra caminos dirigidos por Madrid o Zúrich, suma pesos y ordena dist
   assert.equal(fastest.total, 400);
   assert.equal(fastest.duration, 1035);
   assert.equal(fastest.transfers[0].wait, 75);
-  t.route.minConnection = 90;
+  t.filters.minConnection = 90;
   assert.equal(M.combine(t, fixedNow).results.length, 1);
 });
 test("ida y vuelta genera Tokio → Valencia; solo ida no la exige", () => {
   const t = graphTrip("roundtrip", [
-    { city: "Valencia", country: "ES", minNights: 0 },
-    { city: "Seúl", country: "KR", minNights: 2 },
-    { city: "Tokio", country: "JP", minNights: 3 },
+    { city: "Valencia", country: "ES" },
+    { city: "Seúl", country: "KR" },
+    { city: "Tokio", country: "JP" },
   ]);
+  t.filters.stays = { "KR|seul": 2, "JP|tokio": 3 };
   edge(t, "Valencia", "ES", "Seúl", "KR", "2027-05-05T09:00", "2027-05-06T06:00", 450);
   edge(t, "Seúl", "KR", "Tokio", "JP", "2027-05-08T10:00", "2027-05-08T12:00", 100);
   assert.deepEqual(
@@ -252,7 +253,7 @@ test("ida y vuelta genera Tokio → Valencia; solo ida no la exige", () => {
   t.route.kind = "roundtrip";
   edge(t, "Tokio", "JP", "Valencia", "ES", "2027-05-11T12:00", "2027-05-11T23:00", 500);
   assert.equal(M.combine(t, fixedNow).results.length, 1);
-  t.route.stops[2].minNights = 4;
+  t.filters.stays[M.stayKey(t.route.stops[2])] = 4;
   assert.equal(M.combine(t, fixedNow).results.length, 0);
 });
 test("no une países homónimos ni invierte automáticamente las conexiones", () => {
@@ -372,7 +373,7 @@ test("las escalas de una reserva son informativas, no nodos ni aristas reutiliza
   assert.equal(combined.total, 420);
   assert.equal(combined.layoverCount, 1);
   assert.equal(combined.choices.length, 1);
-  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH", minNights: 0 });
+  t.route.stops.splice(1, 0, { city: "Zúrich", country: "CH" });
   assert.equal(M.coverage(t).covered, 0);
   assert.equal(M.combine(t, fixedNow).results.length, 0);
 });
@@ -453,8 +454,8 @@ test("intervalo inclusivo de viaje para todos los extremos y límites opcionales
 });
 test("el comparador comprueba también escalas desglosadas con fechas locales anteriores al intervalo", () => {
   const t = graphTrip("oneway", [
-    { city: "Tokio", country: "JP", minNights: 0 },
-    { city: "Los Ángeles", country: "US", minNights: 0 },
+    { city: "Tokio", country: "JP" },
+    { city: "Los Ángeles", country: "US" },
   ]);
   const st = edge(
     t,
@@ -562,8 +563,8 @@ test("precio unitario de los tres tipos y extra del grupo no multiplicado por vi
   const s = M.newSegment(),
     t = M.newTrip();
   t.travelers = 5;
-  t.requirements = { personal: 1, cabin: 1, checked: 1, special: 0 };
-  t.groupRequirements.checked = 1;
+  t.filters.requirements = { personal: 1, cabin: 1, checked: 1, special: 0 };
+  t.filters.groupRequirements.checked = 1;
   s.basePrice = 425.9;
   for (const k of ["personal", "cabin", "checked"]) s.bags[k].included = 1;
   Object.assign(s.bags.personal, { added: 1, extraPrice: 5 });
@@ -571,11 +572,17 @@ test("precio unitario de los tres tipos y extra del grupo no multiplicado por vi
   Object.assign(s.bags.checked, { addedGroup: 1, extraPrice: 45 });
   assert.equal(M.requiredBagTotal(t, "checked"), 6);
   assert.deepEqual(M.bagCounts(s.bags.checked, 5), { extras: 1, total: 6 });
-  assert.equal(M.bagStatus(s, t.requirements, t.travelers, t.groupRequirements), "ok");
+  assert.equal(
+    M.bagStatus(s, t.filters.requirements, t.travelers, t.filters.groupRequirements),
+    "ok",
+  );
   assert.equal(M.segmentCost(s, 5).fee, 90);
   assert.equal(M.segmentCost(s, 5).total, 2219.5);
   s.bags.checked.addedGroup = 0;
-  assert.equal(M.bagStatus(s, t.requirements, t.travelers, t.groupRequirements), "insufficient");
+  assert.equal(
+    M.bagStatus(s, t.filters.requirements, t.travelers, t.filters.groupRequirements),
+    "insufficient",
+  );
 });
 test("precio por pieza individual, cero explícito, precio pendiente y cantidad desconocida", () => {
   const s = M.newSegment();
@@ -613,8 +620,8 @@ test("máximo opcional por viajero y capacidad del grupo, incluyendo extras no d
 });
 test("los tipos requeridos exclusivamente por el grupo también se muestran y verifican", () => {
   const t = M.newTrip();
-  t.requirements.checked = 0;
-  t.groupRequirements.checked = 1;
+  t.filters.requirements.checked = 0;
+  t.filters.groupRequirements.checked = 1;
   t.travelers = 5;
   const s = M.newSegment();
   Object.assign(s.bags.checked, { included: 0, addedGroup: 1, extraPrice: 35 });

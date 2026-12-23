@@ -9,6 +9,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+/* Acciones del menú Archivo. */
+const fileMenu = async (page, name) => {
+  await page.getByRole("button", { name: /Archivo/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+};
+
 const save = async (page) => {
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.locator("#dialog")).toBeHidden();
@@ -56,15 +62,15 @@ async function addOption(page, name, price, day, arrivalHour = "12") {
 }
 
 test("viaje multidestino de ida y vuelta con conexiones alternativas", async ({ page }) => {
-  await page.getByRole("button", { name: /Reiniciar/ }).click();
-  await page.getByRole("button", { name: "Configurar viaje" }).click();
+  await fileMenu(page, "Limpiar datos locales");
+  await page.getByRole("button", { name: "Configurar" }).click();
   await page.locator("#f-title").fill("Iberia");
   const stops = [
     ["r0", "Valencia", "ES"],
     ["r1", "Madrid", "ES"],
     ["r2", "Lisboa", "PT"],
   ];
-  await page.getByRole("button", { name: "+ Añadir destino obligatorio" }).click();
+  await page.getByRole("button", { name: "+ Añadir destino" }).click();
   for (const [key, city, country] of stops) {
     await page.locator(`#f-${key}-city`).fill(city);
     await page.locator(`#f-${key}-country`).selectOption(country);
@@ -79,8 +85,8 @@ test("viaje multidestino de ida y vuelta con conexiones alternativas", async ({ 
   await addConnection(page, ["Lisboa", "PT"], ["Valencia", "ES"]);
   await addOption(page, "Regreso", "80", "2027-05-08");
 
-  await expect(page.locator("#coverage")).toContainText("3 de 3 tramos cubiertos");
-  await page.getByRole("button", { name: /Comparar viajes/ }).click();
+  await expect(page.locator("#coverage")).toContainText("3/3");
+  await page.getByRole("button", { name: /Comparador/ }).click();
   const rows = page.locator("#comparison tbody tr");
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Autobús / Vuelo / Regreso");
@@ -90,8 +96,8 @@ test("viaje multidestino de ida y vuelta con conexiones alternativas", async ({ 
 test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y equipaje", async ({
   page,
 }) => {
-  await expect(page.locator(".node")).toHaveCount(7);
-  await expect(page.locator(".edge")).toHaveCount(13);
+  await expect(page.locator(".node")).toHaveCount(8);
+  await expect(page.locator(".edge")).toHaveCount(17);
 
   // El grafo completo no cabe al abrir: se encuadra para poder pulsar cualquier nodo.
   const center = () => page.getByRole("button", { name: "Centrar grafo" }).click();
@@ -134,7 +140,7 @@ test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y
   await page.mouse.move(before.x + 40, before.y + 45, { steps: 4 });
   await page.mouse.up();
   const moved = await stored();
-  expect(Object.keys(moved)).toHaveLength(7);
+  expect(Object.keys(moved)).toHaveLength(8);
   expect(Object.values(moved).filter((p) => p.manual)).toHaveLength(1);
   await expect(page.locator("#positions-status")).toBeVisible();
   await page.getByRole("button", { name: "Vista lista" }).click();
@@ -175,31 +181,31 @@ test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y
 });
 
 test("persistencia, exportación, restablecimiento e importación", async ({ page }) => {
-  await page.getByRole("button", { name: "Configurar viaje" }).click();
+  await page.getByRole("button", { name: "Configurar" }).click();
   await page.locator("#f-title").fill("Viaje conservado");
   await save(page);
   await page.reload();
-  await expect(page.locator("#trip-name")).toHaveText("Viaje conservado");
+  await expect(page.locator("#trip-summary")).toContainText("Viaje conservado");
 
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("travel-planner-v1")));
   const original = await stored();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Exportar JSON" }).click(),
+    fileMenu(page, "Exportar JSON"),
   ]);
   const file = await download.path();
   expect(JSON.parse(await fs.readFile(file, "utf8"))).toEqual(original);
 
-  await page.getByRole("button", { name: /Reiniciar/ }).click();
+  await fileMenu(page, "Limpiar datos locales");
   await expect(page.locator(".node")).toHaveCount(0);
   await page.locator("#import-file").setInputFiles(file);
-  await expect(page.locator("#trip-name")).toHaveText("Viaje conservado");
+  await expect(page.locator("#trip-summary")).toContainText("Viaje conservado");
   expect(await stored()).toEqual(original);
 });
 
 test("oferta de ida y vuelta: alta conjunta, indicador en el grafo y tooltip", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Reiniciar/ }).click();
+  await fileMenu(page, "Limpiar datos locales");
   await addConnection(page, ["Madrid", "ES"], ["Tokio", "JP"]);
   await page.locator("#f-name").fill("Ida");
   await page.getByRole("tab", { name: "Precio y condiciones" }).click();
@@ -219,4 +225,47 @@ test("oferta de ida y vuelta: alta conjunta, indicador en el grafo y tooltip", a
   await expect(page.locator("#tooltip")).toContainText("precio conjunto");
   await page.locator(".offer-badge").first().click();
   await expect(page.locator("#panel h2")).toHaveText("Ida + Vuelta");
+});
+
+test("grafo: zoom semántico, doble clic y arrastre desde el punto de conexión", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Centrar grafo" }).click();
+  const detail = () => page.locator("#graph").getAttribute("data-detail");
+  await page.locator("#zoom-out").click();
+  await page.locator("#zoom-out").click();
+  await page.locator("#zoom-out").click();
+  expect(await detail()).toBe("overview");
+  await expect(page.locator(".node .card-row").first()).toBeHidden();
+  for (let i = 0; i < 14; i++) await page.locator("#zoom-in").click();
+  expect(await detail()).toBe("detail");
+  await page.getByRole("button", { name: "Centrar grafo" }).click();
+
+  // Doble clic: edita la ubicación.
+  await page.locator(".node", { hasText: "Atocha" }).dblclick();
+  await expect(page.locator("#dialog-title")).toHaveText("Editar ubicación");
+  await page.keyboard.press("Escape");
+
+  // Arrastrar a una zona vacía crea la ubicación y abre la conexión; Escape cancela antes.
+  const handle = page.locator(".node", { hasText: "Atocha" }).locator(".node-handle");
+  const box = await page.locator(".node", { hasText: "Atocha" }).boundingBox();
+  await page.locator(".node", { hasText: "Atocha" }).hover();
+  const h = await handle.boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 5, h.y + 120, { steps: 4 });
+  await expect(page.locator(".link-preview")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".link-preview")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator("#dialog")).toBeHidden();
+  expect(box).toBeTruthy();
+
+  await page.locator(".node", { hasText: "Atocha" }).hover();
+  const h2 = await handle.boundingBox();
+  await page.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h2.x + 5, h2.y + 140, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator("#dialog-title")).toHaveText("Nueva ubicación");
 });

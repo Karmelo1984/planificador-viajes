@@ -11,17 +11,40 @@ export const overlaps = (a, b, margin = 0) =>
   a.y < b.y + b.height + margin &&
   b.y < a.y + a.height + margin;
 
-/** Desplazamientos en celdas, del más cercano al más lejano; antes en vertical que en horizontal. */
-let nearby;
-function offsets() {
-  if (!nearby) {
-    nearby = [];
-    for (let x = -90; x <= 90; x++) for (let y = -90; y <= 90; y++) nearby.push([x, y]);
-    const cost = ([x, y]) => Math.abs(x) * 2 + Math.abs(y);
-    nearby.sort((a, b) => cost(a) - cost(b) || a[1] - b[1] || a[0] - b[0]);
+/**
+ * Desplazamientos en celdas, del más cercano al más lejano. Se prefiere moverse a lo largo del
+ * eje transversal al flujo: en vertical antes que en horizontal y viceversa.
+ */
+const nearby = {};
+function offsets(vertical) {
+  if (!nearby[vertical]) {
+    const list = [];
+    for (let x = -90; x <= 90; x++) for (let y = -90; y <= 90; y++) list.push([x, y]);
+    const [major, minor] = vertical ? [1, 0] : [0, 1],
+      cost = (p) => Math.abs(p[minor]) * 2 + Math.abs(p[major]);
+    nearby[vertical] = list.sort((a, b) => cost(a) - cost(b) || a[1] - b[1] || a[0] - b[0]);
   }
-  return nearby;
+  return nearby[vertical];
 }
+
+/**
+ * Dirección de una arista de `a` a `b`: 0 derecha, 1 abajo, 2 izquierda, 3 arriba. Fluye por el
+ * eje con mayor separación libre (con ventaja para el horizontal); si se solapan, hacia la derecha.
+ */
+export function flowOf(a, b) {
+  const right = b.x - (a.x + a.width),
+    left = a.x - (b.x + b.width),
+    down = b.y - (a.y + a.height),
+    up = a.y - (b.y + b.height),
+    horizontal = Math.max(right, left),
+    vertical = Math.max(down, up);
+  if (horizontal <= 0 && vertical <= 0) return 0;
+  if (horizontal * 1.6 >= vertical) return right >= left ? 0 : 2;
+  return down >= up ? 1 : 3;
+}
+
+const overlapping = (a, b) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 function placeLabels(byId, edges) {
   const degree = new Map(),
@@ -55,15 +78,26 @@ function placeLabels(byId, edges) {
       b = byId.get(e.to),
       group = groups.get(key(e)),
       [width, height] = size(e),
+      flow = flowOf(a, b),
+      vertical = flow & 1,
       // La tarjeta se alinea con el extremo menos concurrido del abanico.
       end = degree.get(e.from) < degree.get(e.to) ? a : b,
-      x = b.x >= a.x + a.width ? (a.x + a.width + b.x) / 2 : (b.x + b.width + a.x) / 2,
-      y =
-        end.y + end.height / 2 + (group.indexOf(e) - (group.length - 1) / 2) * (height + 2 * CELL),
+      spread =
+        (group.indexOf(e) - (group.length - 1) / 2) * ((vertical ? width : height) + 2 * CELL),
+      x = vertical
+        ? end.x + end.width / 2 + spread
+        : flow === 0
+          ? (a.x + a.width + b.x) / 2
+          : (b.x + b.width + a.x) / 2,
+      y = vertical
+        ? flow === 1
+          ? (a.y + a.height + b.y) / 2
+          : (b.y + b.height + a.y) / 2
+        : end.y + end.height / 2 + spread,
       left = Math.round((x - width / 2) / CELL) * CELL,
       mid = Math.round(y / CELL) * CELL;
     let box;
-    for (const [dx, dy] of offsets()) {
+    for (const [dx, dy] of offsets(vertical)) {
       box = { x: left + dx * CELL, y: mid - height / 2 + dy * CELL, width, height };
       if (
         !nodes.some((n) => overlaps(box, n, 3 * CELL)) &&
@@ -77,38 +111,48 @@ function placeLabels(byId, edges) {
   return labels;
 }
 
-/* Puertos: un punto de anclaje distinto por arista en cada lado de cada nodo. */
+/* Puertos: un punto de anclaje distinto por arista en cada lado de cada nodo (0 der., 1 abajo, 2 izq., 3 arriba). */
 function ports(byId, edges, labels) {
   const sides = new Map(),
     result = edges.map(() => []);
   edges.forEach((e, i) => {
     const a = byId.get(e.from),
       b = byId.get(e.to),
-      ahead = b.x >= a.x + a.width,
-      behind = b.x + b.width <= a.x;
+      flow = flowOf(a, b),
+      overlap = overlapping(a, b);
+    // Con los nodos solapados la arista da la vuelta por un mismo lado.
     for (const [end, node, side] of [
-      [0, a, behind ? -1 : 1],
-      [1, b, ahead ? -1 : 1],
+      [0, a, overlap ? 0 : flow],
+      [1, b, overlap ? 0 : flow ^ 2],
     ]) {
       const key = node.id + "\n" + side;
       if (!sides.has(key)) sides.set(key, []);
-      sides.get(key).push({ i, end, node, side, at: labels[i].y + labels[i].height / 2 });
+      const c = labels[i];
+      sides
+        .get(key)
+        .push({ i, end, node, side, at: side & 1 ? c.x + c.width / 2 : c.y + c.height / 2 });
     }
   });
   for (const list of sides.values()) {
     list.sort((a, b) => a.at - b.at || a.i - b.i);
     const { node, side } = list[0],
-      first = Math.ceil((node.y + CELL) / CELL),
-      last = Math.floor((node.y + node.height - CELL) / CELL),
+      vertical = side & 1,
+      origin = vertical ? node.x : node.y,
+      extent = vertical ? node.width : node.height,
+      first = Math.ceil((origin + CELL) / CELL),
+      last = Math.floor((origin + extent - CELL) / CELL),
       // Dos filas entre anclajes si caben; cada uno, lo más a la altura de su tarjeta.
       gap = Math.min(2, Math.floor((last - first) / Math.max(1, list.length - 1))),
       rows = list.map((p) => Math.round(p.at / CELL)),
-      x = side > 0 ? node.x + node.width : node.x;
+      fixed = [node.x + node.width, node.y + node.height, node.x, node.y][side];
     for (let k = 0; k < rows.length; k++)
       rows[k] = Math.max(rows[k], k ? rows[k - 1] + gap : first);
     for (let k = rows.length - 1; k >= 0; k--)
       rows[k] = Math.min(rows[k], k < rows.length - 1 ? rows[k + 1] - gap : last);
-    list.forEach((p, k) => (result[p.i][p.end] = { x, y: rows[k] * CELL, side }));
+    list.forEach((p, k) => {
+      const at = rows[k] * CELL;
+      result[p.i][p.end] = vertical ? { x: at, y: fixed, side } : { x: fixed, y: at, side };
+    });
   }
   return result;
 }
@@ -257,39 +301,52 @@ export function routeEdges(nodes, edges) {
   const ends = sorted.map((e, k) => {
     const label = labels[k],
       [from, to] = anchors[k],
-      a = byId.get(e.from),
-      b = byId.get(e.to),
-      // 1: la arista cruza su tarjeta hacia la derecha; -1: hacia la izquierda.
-      way = b.x + b.width <= a.x ? -1 : 1,
-      mid = label.y + label.height / 2,
-      enter = way > 0 ? label.x : label.x + label.width,
-      leave = way > 0 ? label.x + label.width : label.x,
-      outside = (port) =>
-        (port.side > 0 ? Math.ceil(port.x / CELL) + 1 : Math.floor(port.x / CELL) - 1) * CELL;
+      way = flowOf(byId.get(e.from), byId.get(e.to)),
+      // Se cruza la tarjeta en el sentido del flujo: entra por un lado y sale por el opuesto.
+      cx = label.x + label.width / 2,
+      cy = label.y + label.height / 2,
+      sides = [
+        { x: label.x, y: cy },
+        { x: cx, y: label.y },
+        { x: label.x + label.width, y: cy },
+        { x: cx, y: label.y + label.height },
+      ],
+      enter = sides[way],
+      leave = sides[way ^ 2],
+      [dx, dy] = STEPS[way],
+      outside = (port) => {
+        const [sx, sy] = STEPS[port.side];
+        return {
+          x:
+            (sx > 0
+              ? Math.ceil(port.x / CELL) + 1
+              : sx < 0
+                ? Math.floor(port.x / CELL) - 1
+                : port.x / CELL) * CELL,
+          y:
+            (sy > 0
+              ? Math.ceil(port.y / CELL) + 1
+              : sy < 0
+                ? Math.floor(port.y / CELL) - 1
+                : port.y / CELL) * CELL,
+        };
+      };
     const points = [
-      { x: outside(from), y: from.y },
-      { x: enter - way * CELL, y: mid },
-      { x: leave + way * CELL, y: mid },
-      { x: outside(to), y: to.y },
+      outside(from),
+      { x: enter.x - dx * CELL, y: enter.y - dy * CELL },
+      { x: leave.x + dx * CELL, y: leave.y + dy * CELL },
+      outside(to),
     ];
     // Los arranques y llegadas quedan reservados antes de trazar ninguna arista.
-    for (const p of points) g.used[0][index(p.x, p.y)] = 1;
-    return { label, from, to, way, mid, enter, leave, points };
+    for (const p of points) g.used[way & 1][index(p.x, p.y)] = 1;
+    return { label, from, to, way, enter, leave, points };
   });
-  ends.forEach(({ label, from, to, way, mid, enter, leave, points }, k) => {
+  ends.forEach(({ label, from, to, way, enter, leave, points }, k) => {
     const [start, before, after, end] = points.map((p) => index(p.x, p.y)),
-      ahead = way > 0 ? 0 : 2,
-      head = search(g, start, from.side > 0 ? 0 : 2, before, ahead),
-      tail = search(g, after, ahead, end, to.side > 0 ? 2 : 0);
+      head = search(g, start, from.side, before, way),
+      tail = search(g, after, way, end, to.side ^ 2);
     result[order[k]] = {
-      points: simplify([
-        from,
-        ...head,
-        { x: enter, y: mid },
-        { x: leave, y: mid },
-        ...tail,
-        to,
-      ]).map(({ x, y }) => ({ x, y })),
+      points: simplify([from, ...head, enter, leave, ...tail, to]).map(({ x, y }) => ({ x, y })),
       label,
     };
   });

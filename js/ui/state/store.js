@@ -3,6 +3,8 @@ import { state } from "./state.js";
 import { notify } from "../components/notify.js";
 import { save } from "./storage.js";
 import { render } from "../views/render.js";
+import { step } from "./history.js";
+import * as M from "../../domain/index.js";
 
 export function resetSelection() {
   state.page = 0;
@@ -31,4 +33,21 @@ export function replaceTrip(trip) {
     focusLeg: null,
     fitPending: true,
   });
+}
+
+/** Deshace (-1) o rehace (+1) el último cambio de datos o posiciones. */
+export function travel(delta) {
+  const snapshot = step(delta);
+  if (snapshot === null) return;
+  state.trip = M.importTrip(JSON.parse(snapshot));
+  save({ history: false });
+  resetSelection();
+  render();
+}
+
+/** Cierra el panel contextual; no toca datos ni posiciones. */
+export function closePanel() {
+  if (!state.selection) return;
+  state.selection = null;
+  render();
 }

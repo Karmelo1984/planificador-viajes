@@ -5,6 +5,7 @@ import { matchesStop, nodeKey, requiredStops, routeReady } from "./places.js";
 import { gapMinutes, nights } from "./time.js";
 import { calculateOption } from "./costs.js";
 import { priceItinerary } from "./offers.js";
+import { analysisTrip } from "./scope.js";
 import { isFlexible, scheduleChoices, waitEstimate } from "./schedule.js";
 
 function optionConnected(o) {
@@ -48,11 +49,13 @@ function graph(trip, now) {
   return { out, rev, nodes };
 }
 
-function reachable(g, starts, reverse = false) {
+/** Alcanzables desde `starts`; con `stops`, sin expandir más allá de esos nodos. */
+function reachable(g, starts, reverse = false, stops = new Set()) {
   const seen = new Set(starts),
     queue = [...seen],
     map = reverse ? g.rev : g.out;
-  for (let i = 0; i < queue.length; i++)
+  for (let i = 0; i < queue.length; i++) {
+    if (stops.has(queue[i]) && !starts.includes(queue[i])) continue;
     for (const e of map.get(queue[i]) || []) {
       const k = reverse ? e.from : e.to;
       if (!seen.has(k)) {
@@ -60,6 +63,7 @@ function reachable(g, starts, reverse = false) {
         queue.push(k);
       }
     }
+  }
   return seen;
 }
 
@@ -79,6 +83,22 @@ export function startIds(trip) {
   if (!first) return [];
   const nodes = new Map(trip.locations.map((l) => [l.id, l]));
   return startNodes({ nodes }, first);
+}
+
+/**
+ * Ubicación que representa cada destino obligatorio, en orden de visita: la origen, el domicilio
+ * si lo hay; el resto, la que más conexiones recibe (null si ninguna la cubre). Un regreso a la misma ubicación repite su id.
+ */
+export function routeSequence(trip) {
+  const nodes = new Map(trip.locations.map((l) => [l.id, l])),
+    count = (id, side) => trip.connections.filter((c) => c[side] === id).length;
+  return requiredStops(trip.route).map((stop, i) => {
+    const found = i ? matching({ nodes }, stop) : startNodes({ nodes }, stop),
+      best = found.sort(
+        (a, b) => count(b, "toId") - count(a, "toId") || count(b, "fromId") - count(a, "fromId"),
+      )[0];
+    return best ?? null;
+  });
 }
 
 /** Caminos simples desde un nodo hasta la primera ubicación que cubra el destino. */
@@ -152,10 +172,34 @@ export const LEG_STATUS = {
   partial: "Parcialmente cubierto",
   covered: "Cubierto",
   verified: "Verificado",
+  incompatible: "Con incompatibilidades",
 };
 
+/**
+ * Elementos que se muestran al enfocar un tramo: caminos completos, rutas parciales que salen
+ * de su origen o llegan a su destino, y las conexiones aún sin opciones entre ellos.
+ */
+function relevant(trip, g, starts, targets, paths, covered) {
+  const ids = new Set([
+    ...starts,
+    ...targets,
+    ...paths.flat().flatMap((e) => [e.from, e.to]),
+    ...reachable(g, starts, false, new Set(targets)),
+    // Con el tramo cubierto, lo que llega al destino ya está en sus caminos.
+    ...(covered ? [] : reachable(g, targets, true, new Set(starts))),
+  ]);
+  return {
+    nodeIds: [...ids],
+    connectionIds: trip.connections
+      .filter((c) => ids.has(c.fromId) && ids.has(c.toId))
+      .map((c) => c.id),
+  };
+}
+
 /** Estado de cada tramo obligatorio: caminos dirigidos y, aparte, comprobaciones. */
-export function coverage(trip, now = new Date()) {
+export const coverage = (stored, now = new Date()) => legCoverage(analysisTrip(stored, "all"), now);
+
+function legCoverage(trip, now) {
   const stops = requiredStops(trip.route),
     g = graph(trip, now),
     budget = { steps: 0, exceeded: false },
@@ -184,19 +228,18 @@ export function coverage(trip, now = new Date()) {
       to,
       covered,
       status: covered
-        ? checks.verified
-          ? "verified"
-          : "covered"
+        ? !checks.time
+          ? "incompatible"
+          : checks.verified
+            ? "verified"
+            : "covered"
         : touched
           ? "partial"
           : "uncovered",
       checks,
       routeCount: seen.size,
       suggestion: covered ? null : missingLink(g, forward, targets, from, to),
-      connectionIds: [...new Set(paths.flat().map((e) => e.connection.id))],
-      nodeIds: [
-        ...new Set([...starts, ...targets, ...paths.flat().flatMap((e) => [e.from, e.to])]),
-      ],
+      ...relevant(trip, g, starts, targets, paths, covered),
     });
     starts = covered ? reached : targets;
   }
@@ -218,9 +261,10 @@ export const DISCARD_REASONS = {
   commercial: "por condiciones de contratación",
 };
 
-/** Todas las combinaciones válidas que cubren la ruta; nunca devuelve resultados parciales. */
-export function combine(trip, now = new Date()) {
-  const cov = coverage(trip, now);
+/** Combinaciones válidas del viaje completo o de un tramo (`scope`), según los criterios del viaje. */
+export function combine(stored, now = new Date(), scope = "all") {
+  const trip = analysisTrip(stored, scope),
+    cov = legCoverage(trip, now);
   const failure = (reason, potential = 0, rejected = 0) => ({
     results: [],
     potential,

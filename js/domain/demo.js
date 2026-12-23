@@ -3,6 +3,7 @@ import {
   newBag,
   newConnection,
   newLocation,
+  newOffer,
   newOption,
   newRoute,
   newSchedule,
@@ -33,7 +34,8 @@ export function demoTrip(now = new Date()) {
     barajas = place("Barajas T4", "Madrid", "ES", "airport"),
     vlc = place("Aeropuerto VLC", "Valencia", "ES", "airport"),
     zrh = place("Aeropuerto ZRH", "Zúrich", "CH", "airport"),
-    icn = place("Incheon", "Seúl", "KR", "airport");
+    icn = place("Incheon", "Seúl", "KR", "airport"),
+    nrt = place("Narita", "Tokio", "JP", "airport");
   const start = addDays(today("", now), 60);
   const bags = () => ({
     personal: { ...newBag(), included: 1 },
@@ -137,13 +139,34 @@ export function demoTrip(now = new Date()) {
       o.segments[0].arrive = addDays(start, 1) + o.segments[0].arrive.slice(10);
   connect(vlc, icn, flight("Vuelo directo", "Aerolínea A", 610, timed(0, "12:00", "13:00")));
   t.connections.at(-1).options[0].segments[0].arrive = addDays(start, 1) + "T08:00";
+  const outbound = t.connections.at(-1).options[0];
+  // Seúl → Tokio: un vuelo con maleta facturada incluida y otro barato sin ella.
+  const lowCost = flight("Low cost", "Aerolínea L", 140, timed(4, "09:30", "11:45"));
+  for (const seg of lowCost.segments) {
+    seg.bags.checked = { ...newBag(), included: 0, added: 1, extraPrice: 45 };
+    seg.bags.cabin = { ...newBag(), included: 0 };
+  }
+  connect(icn, nrt, flight("Directo", "Aerolínea C", 180, timed(4, "10:00", "12:15")), lowCost);
+  // Tokio → Valencia: la maleta facturada de la segunda opción está sin confirmar.
+  const inbound = flight("Directo", "Aerolínea A", 640, timed(9, "12:00", "18:00"));
+  const cheaper = flight("Con escala", "Aerolínea H", 590, timed(9, "10:00", "19:30"));
+  cheaper.segments[0].bags.checked = newBag();
+  connect(nrt, vlc, inbound, cheaper);
+  // Oferta de ida y vuelta: el vuelo de ida y el de regreso, más baratos juntos.
+  const offer = newOffer([outbound.id, inbound.id]);
+  Object.assign(offer, {
+    price: 1150,
+    notes: "Oferta ficticia: solo válida si se contratan ambos vuelos.",
+  });
+  t.offers.push(offer);
   t.route = {
     ...newRoute(),
-    stops: [
-      { ...node("Valencia", "ES"), locationId: home.id },
-      node("Seúl", "KR", 2),
-      node("Tokio", "JP", 5),
-    ],
+    stops: [node("Valencia", "ES"), node("Seúl", "KR"), node("Tokio", "JP")],
   };
+  // Criterios de ejemplo: una maleta facturada y un bulto personal por persona, y estancias mínimas.
+  Object.assign(t.filters, {
+    requirements: { personal: 1, cabin: 0, checked: 1, special: 0 },
+    stays: { "KR|seul": 2, "JP|tokio": 5 },
+  });
   return syncTrip(t);
 }

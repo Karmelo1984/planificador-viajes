@@ -97,6 +97,10 @@ export function bindDialog() {
       ["modality", "returnOption", "standalone", "partnerStandalone"].includes(name)
     )
       refreshDraft("draft-modality", { focus: name });
+    if (state.optionDraft && /^t\d+-bag-\w+-admission$/.test(name)) {
+      refreshDraft("draft-bag", { focus: name });
+      return;
+    }
     if (state.optionDraft && (name === "retFrom" || name === "retTo"))
       refreshDraft("draft-endpoint", { focus: name });
     if (name === "from" || name === "to") toggleNewLocation(name, e.target.value);

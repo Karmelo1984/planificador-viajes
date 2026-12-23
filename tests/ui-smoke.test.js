@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as model from "../js/domain/index.js";
 import { startApp } from "../js/ui/app.js";
+import { state } from "../js/ui/state/state.js";
 import { cityTrip } from "./helpers.js";
 const fixedNow = new Date("2026-12-20T12:00:00Z");
 mock.timers.enable({ apis: ["Date"], now: fixedNow });
@@ -47,6 +48,7 @@ function fixture({
     [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => [m[1], new Element()]),
   );
   const events = {},
+    handlers = {},
     storage = new Map(),
     root = new Element(),
     downloads = [];
@@ -57,7 +59,10 @@ function fixture({
   const document = {
     documentElement: root,
     getElementById: (id) => elements[id],
-    addEventListener: (name, fn) => (events[name] = fn),
+    addEventListener: (name, fn) => {
+      (handlers[name] ||= []).push(fn);
+      events[name] = (e) => handlers[name].forEach((h) => h(e));
+    },
     createElement: () => {
       const a = new Element();
       a.click = () => downloads.push({ name: a.download, blob: pendingBlob });
@@ -163,7 +168,9 @@ function configureRoute(f, city, country, kind = "oneway") {
 test("renderiza el ejemplo y el resultado exhaustivo", () => {
   const f = fixture(),
     e = f.elements;
-  assert.equal(e["trip-name"].textContent, "Valencia · Seúl · Tokio");
+  assert.match(e["trip-summary"].innerHTML, /Valencia · Seúl · Tokio/);
+  assert.match(e["trip-summary"].innerHTML, /2 viajeros/);
+  assert.equal(e.panel.hidden, true, "sin selección no se reserva el panel");
   assert.match(e.coverage.innerHTML, /Seúl/);
   assert.match(e["graph-content"].innerHTML, /data-node=/);
   f.select(f.trip.connections[0].id);
@@ -198,7 +205,7 @@ test("duplica opciones, modifica configuración, persiste y genera un viaje nuev
   assert.equal(f.trip.travelers, 3);
   e.reset.onclick();
   assert.equal(f.trip.connections.length, 0);
-  assert.match(e.panel.innerHTML, /Define tu ruta/);
+  assert.equal(e.panel.hidden, true);
 });
 test("crea una etapa, opción, transportes y hotel mediante los formularios", () => {
   const f = fixture(),
@@ -223,8 +230,10 @@ test("crea una etapa, opción, transportes y hotel mediante los formularios", ()
     "t0-arriveOffset": "+01:00",
     "t0-basePrice": "35",
     "t0-priceBasis": "person",
+    "t0-bag-personal-admission": "allowed",
     "t0-bag-personal-included": "1",
     "t0-bag-personal-added": "0",
+    "t0-bag-checked-admission": "allowed",
     "t0-bag-checked-included": "1",
     "t0-bag-checked-added": "0",
     "t0-url": "https://example.test/offer?from=VLC&to=MAD",
@@ -300,24 +309,22 @@ test("la vista de lista comparte modelo con el grafo y agrupa por tipo de despla
   assert.match(e["list-view"].innerHTML, /Internacionales/);
   const [c] = f.trip.connections;
   f.simulateAction("delete-connection", { connection: c.id });
-  assert.equal(f.trip.connections.length, 7);
+  assert.equal(f.trip.connections.length, 9);
   assert.doesNotMatch(e["graph-content"].innerHTML, new RegExp(c.id));
   assert.doesNotMatch(e["list-view"].innerHTML, new RegExp(c.id));
 });
-test("eliminar una ubicación muestra lo afectado y exige reasignar la obligatoria", () => {
+test("eliminar una ubicación informa de lo afectado y conserva el destino obligatorio", () => {
   const f = fixture({ storedTrip: null }),
     e = f.elements,
-    home = f.trip.locations.find((l) => l.name === "Casa"),
-    vlc = f.trip.locations.find((l) => l.name === "Aeropuerto VLC");
+    home = f.trip.locations.find((l) => l.name === "Casa");
   f.simulateAction("delete-location", { location: home.id });
   assert.match(e["dialog-body"].innerHTML, /Casa → Joaquín Sorolla/);
-  assert.match(e["dialog-body"].innerHTML, /name="replacement"/);
+  assert.doesNotMatch(e["dialog-body"].innerHTML, /name="replacement"/);
   f.submit({});
-  assert.match(e["form-error"].textContent, /sustituta/);
-  f.submit({ replacement: vlc.id });
-  assert.equal(f.trip.locations.length, 6);
-  assert.equal(f.trip.route.stops[0].locationId, vlc.id);
-  assert.equal(f.trip.connections.length, 6);
+  assert.equal(f.trip.locations.length, 7);
+  assert.equal(f.trip.connections.length, 8);
+  assert.equal(f.trip.route.stops[0].city, "Valencia");
+  assert.match(e.coverage.innerHTML, /Todo el viaje/);
 });
 test("editar una ubicación actualiza las opciones y avisa de duplicados", () => {
   const f = fixture({ storedTrip: null }),
@@ -367,7 +374,13 @@ test("el editor de opción permite añadir escalas sin perder lo introducido y g
   assert.match(e["dialog-body"].innerHTML, /Tranvía/);
   assert.match(e["dialog-body"].innerHTML, /Trolebús/);
   assert.match(e["dialog-body"].innerHTML, /name="t0-originStation"/);
+  assert.match(e["dialog-body"].innerHTML, /name="t0-bag-checked-admission"/);
   assert.doesNotMatch(e["dialog-body"].innerHTML, /name="t0-bag-checked-max"/);
+  e["dialog-form"].formValues = {
+    "t0-bag-personal-admission": "allowed",
+    "t0-bag-checked-admission": "allowed",
+  };
+  e["dialog-body"].listeners.change({ target: { name: "t0-bag-checked-admission" } });
   f.simulateAction("bag-max", { key: "t0", bag: "checked" });
   assert.match(e["dialog-body"].innerHTML, /name="t0-bag-checked-max"/);
   assert.doesNotMatch(e["dialog-body"].innerHTML, /name="t0-bag-cabin-included"/);
@@ -402,7 +415,9 @@ test("el editor de opción permite añadir escalas sin perder lo introducido y g
     "t1-destination": "Seúl",
     "t1-destinationStation": "ICN",
     "t1-basePrice": "450",
+    "t1-bag-personal-admission": "allowed",
     "t1-bag-personal-included": "1",
+    "t1-bag-checked-admission": "allowed",
     "t1-bag-checked-included": "1",
     url: "https://example.test/reserva?x=3#offer",
   });
@@ -429,28 +444,35 @@ test("el editor de opción permite añadir escalas sin perder lo introducido y g
   e["cancel-dialog"].onclick();
   assert.equal(JSON.stringify(f.trip), old);
 });
-test("cambiar los tipos de equipaje no borra los detalles ya guardados", () => {
+test("las cuatro categorías de equipaje se muestran siempre y los detalles solo si están permitidas", () => {
   const f = fixture(),
     e = f.elements,
     stage = f.trip.connections[0],
     option = stage.options[0];
-  e["edit-trip"].onclick();
-  f.submit({
-    title: f.trip.title,
-    travelers: "2",
-    currency: "EUR",
-    personal: "0",
-    cabin: "1",
-    checked: "0",
-    special: "1",
-    notes: "",
-  });
   f.simulateAction("edit-option", { connection: stage.id, option: option.id });
-  assert.match(e["dialog-body"].innerHTML, /name="t0-bag-cabin-included"/);
-  assert.match(e["dialog-body"].innerHTML, /name="t0-bag-special-included"/);
-  assert.doesNotMatch(e["dialog-body"].innerHTML, /name="t0-bag-checked-included"/);
-  f.submit({ name: option.name, "t0-bag-special-included": "1" });
-  assert.equal(f.trip.connections[0].options[0].segments[0].bags.checked.included, 1);
+  const body = () => e["dialog-body"].innerHTML;
+  for (const k of ["personal", "cabin", "checked", "special"])
+    assert.match(body(), new RegExp('name="t0-bag-' + k + '-admission"'));
+  assert.match(body(), /name="t0-bag-checked-included"/);
+  // Sin confirmar no muestra cantidades ni precios: no se interpreta como gratis.
+  assert.doesNotMatch(body(), /name="t0-bag-special-included"/);
+  e["dialog-form"].formValues = {
+    "t0-bag-checked-admission": "denied",
+    "t0-bag-special-admission": "unknown",
+  };
+  e["dialog-body"].listeners.change({ target: { name: "t0-bag-checked-admission" } });
+  assert.doesNotMatch(body(), /name="t0-bag-checked-included"/);
+  delete e["dialog-form"].formValues;
+  f.submit({ name: option.name });
+  const saved = f.trip.connections[0].options[0].segments[0].bags;
+  assert.deepEqual(
+    [model.bagAdmission(saved.checked), saved.checked.included, saved.checked.added],
+    ["denied", 0, 0],
+  );
+  assert.deepEqual(
+    [model.bagAdmission(saved.special), saved.special.included, saved.special.added],
+    ["unknown", null, null],
+  );
 });
 test("exporta JSON descargable e importa todos sus campos, rechazando copias inválidas", async () => {
   const f = fixture(),
@@ -502,18 +524,21 @@ test("reordena y elimina trayectos en el borrador sin modificar el itinerario gu
   e["cancel-dialog"].onclick();
   assert.equal(JSON.stringify(f.trip), before);
 });
-test("el ejemplo inicial muestra la red de la maqueta y su cobertura", () => {
+test("el ejemplo inicial muestra la red completa y filtra el grafo por tramo sin tocar posiciones", () => {
   const f = fixture({ storedTrip: null }),
     e = f.elements;
-  assert.equal(f.trip.connections.length, 8);
-  assert.match(e.coverage.innerHTML, /1 de 3\s+tramos cubiertos/);
-  assert.match(e.coverage.innerHTML, /3 rutas posibles/);
+  assert.equal(f.trip.connections.length, 10);
+  assert.match(e.coverage.innerHTML, /Todo el viaje <small>3\/3<\/small>/);
   assert.match(e["graph-content"].innerHTML, /Barajas T4/);
-  assert.match(e["graph-subtitle"].textContent, /Valencia → Seúl · 3 rutas posibles/);
+  assert.match(e["graph-content"].innerHTML, /Narita/);
+  const layout = JSON.stringify(f.trip.layout);
   f.simulateAction("focus-leg", { leg: "0" });
-  assert.match(e.coverage.innerHTML, /Ver viaje completo/);
-  f.simulateAction("focus-leg");
-  assert.doesNotMatch(e.coverage.innerHTML, /Ver viaje completo/);
+  assert.match(e.coverage.innerHTML, /data-leg="0" aria-pressed="true"/);
+  assert.match(e["graph-content"].innerHTML, /Barajas T4/);
+  assert.doesNotMatch(e["graph-content"].innerHTML, /Narita/);
+  f.simulateAction("focus-leg", { leg: "0" });
+  assert.match(e["graph-content"].innerHTML, /Narita/);
+  assert.equal(JSON.stringify(f.trip.layout), layout);
 });
 
 test("configura el viaje, añade destino obligatorio y activa o quita la vuelta sin eliminar conexiones", () => {
@@ -535,7 +560,7 @@ test("configura el viaje, añade destino obligatorio y activa o quita la vuelta 
   delete e["dialog-form"].formValues;
   f.submit({ "r2-city": "Tokio", "r2-country": "JP", "r2-minNights": "5" });
   assert.equal(f.trip.route.stops.length, 3);
-  assert.match(e.coverage.innerHTML, /0 de 3 tramos cubiertos/);
+  assert.match(e.coverage.innerHTML, /Todo el viaje <small>0\/3<\/small>/);
   assert.match(e.coverage.innerHTML, /Seúl → Tokio/);
   f.connect(["Madrid", "ES"], ["Seúl", "KR"]);
   f.submit({ name: "Vuelo" });
@@ -544,7 +569,7 @@ test("configura el viaje, añade destino obligatorio y activa o quita la vuelta 
   f.submit({ kind: "oneway" });
   assert.equal(f.trip.connections.length, 1);
   assert.equal(f.trip.route.kind, "oneway");
-  assert.match(e.coverage.innerHTML, /0 de 2 tramos cubiertos/);
+  assert.match(e.coverage.innerHTML, /Todo el viaje <small>0\/2<\/small>/);
 });
 test("protege las fechas en UI y descarta desfases antiguos incorrectos por zona", () => {
   const f = fixture(),
@@ -609,7 +634,7 @@ test("registra una sola reserva con escala y duración absoluta sin crear nodos 
   assert.equal(s.arriveZone, "Asia/Seoul");
   assert.equal(model.segmentDuration(s), 960);
   assert.match(e.panel.innerHTML, /Escalas incluidas: Zúrich/);
-  assert.match(e.coverage.innerHTML, /1 de 1 tramos cubiertos/);
+  assert.match(e.coverage.innerHTML, /Todo el viaje <small>1\/1<\/small>/);
   e["tab-compare"].onclick();
   assert.match(e["combination-detail"].innerHTML, /vía Zúrich/);
 });
@@ -754,12 +779,12 @@ test("al cambiar el rango las opciones anteriores se conservan e indican por qu�
   assert.deepEqual(f.trip.connections, before);
   f.select(before[0].id);
   assert.equal(e["combination-count"].textContent, "0");
-  assert.match(e["trip-meta"].innerHTML, /opciones fuera de fechas/);
+  assert.match(e["trip-summary"].innerHTML, /opciones fuera de fechas/);
   assert.match(e.panel.innerHTML, /Fuera de las fechas del viaje/);
   e["edit-trip"].onclick();
   f.submit({ earliestDate: "2027-02-01", latestDate: "2027-03-10" });
   assert.equal(e["combination-count"].textContent, "12");
-  assert.doesNotMatch(e["trip-meta"].innerHTML, /opciones fuera de fechas/);
+  assert.doesNotMatch(e["trip-summary"].innerHTML, /opciones fuera de fechas/);
 });
 test("precio y registro de hotel se guardan únicamente cuando ambas fechas están dentro del viaje", () => {
   const f = fixture(),
@@ -841,7 +866,7 @@ test("las tres pestañas conservan la edición de equipaje y muestran precio uni
   e.reset.onclick();
   configureRoute(f, "Seúl", "KR");
   e["edit-trip"].onclick();
-  f.submit({ travelers: "5", personal: "1", cabin: "1", checked: "1", "group-checked": "1" });
+  f.submit({ travelers: "5" });
   f.connect(["Valencia", "ES"], ["Seúl", "KR"]);
   for (const tab of ["transport", "bags", "price"])
     assert.match(e["dialog-body"].innerHTML, new RegExp('role="tab"[^>]+data-tab="' + tab + '"'));
@@ -850,6 +875,9 @@ test("las tres pestañas conservan la edición de equipaje y muestran precio uni
     "t0-basePrice": "425.90",
     "t0-depart": "2027-05-05T10:00",
     "t0-arrive": "2027-05-06T09:00",
+    "t0-bag-personal-admission": "allowed",
+    "t0-bag-cabin-admission": "allowed",
+    "t0-bag-checked-admission": "allowed",
   };
   f.simulateAction("draft-tab", { tab: "bags" });
   assert.match(
@@ -864,7 +892,6 @@ test("las tres pestañas conservan la edición de equipaje y muestran precio uni
         new RegExp('name="t0-bag-' + k + "-" + dim + '"[^>]+step="0.1"'),
       );
   }
-  assert.match(e["dialog-body"].innerHTML, /Necesitas 1 \/ persona \+ 1 del grupo · 6 en total/);
   e["dialog-form"].formValues = {
     "t0-bag-personal-included": "1",
     "t0-bag-cabin-included": "1",
@@ -893,6 +920,7 @@ test("precios diferentes por pieza y máximo opcional se guardan de forma atómi
   f.connect(["Valencia", "ES"], ["Madrid", "ES"]);
   e["dialog-form"].formValues = {
     name: "Opción",
+    "t0-bag-checked-admission": "allowed",
     "t0-bag-checked-included": "1",
     "t0-bag-checked-addedGroup": "2",
     "t0-bag-checked-extraPrice": "40",
@@ -1013,19 +1041,38 @@ test("el modal multi-trayecto tiene identificadores únicos y controles de pesta
   assert.equal((body.match(/data-action="draft-add"/g) || []).length, 1);
 });
 
-test("oculta las noches mínimas del último destino solo en viajes de ida", () => {
+test("el configurador es simple: regreso calculado y sin criterios de comparación", () => {
   const f = fixture(),
     e = f.elements,
     change = () => e["dialog-body"].listeners.change({ target: { name: "kind" } });
   e["edit-trip"].onclick();
-  assert.match(e["dialog-body"].innerHTML, /name="r2-minNights"/);
+  const body = () => e["dialog-body"].innerHTML;
+  assert.match(body(), /Regreso calculado: Tokio → Valencia/);
+  for (const gone of ["minConnection", "minNights", 'name="checked"', "Equipaje necesario"])
+    assert.doesNotMatch(body(), new RegExp(gone));
   e["dialog-form"].formValues = { kind: "oneway" };
   change();
-  assert.doesNotMatch(e["dialog-body"].innerHTML, /name="r2-minNights"/);
-  assert.match(e["dialog-body"].innerHTML, /name="r1-minNights"/);
+  assert.doesNotMatch(body(), /Regreso calculado/);
   e["dialog-form"].formValues = { kind: "roundtrip" };
   change();
-  assert.match(e["dialog-body"].innerHTML, /name="r2-minNights" type="number" value="5"/);
+  assert.match(body(), /Regreso calculado/);
+  assert.equal(model.nights("2027-02-01", "2027-02-11"), 10);
+});
+
+test("eliminar un destino conserva ubicaciones y conexiones; el regreso no es un destino", () => {
+  const f = fixture(),
+    e = f.elements,
+    before = JSON.stringify(f.trip.connections),
+    locations = f.trip.locations.length;
+  e["edit-trip"].onclick();
+  f.simulateAction("route-remove", { key: "r2" });
+  f.submit({});
+  assert.deepEqual(
+    f.trip.route.stops.map((s) => s.city),
+    ["Valencia", "Seúl"],
+  );
+  assert.equal(JSON.stringify(f.trip.connections), before);
+  assert.equal(f.trip.locations.length, locations);
 });
 
 test("un importe no admisible se rechaza en vez de guardarse como desconocido", () => {
@@ -1116,4 +1163,29 @@ test("una opción solo se elimina vinculada a una oferta tras eliminar también 
   f.simulateAction("delete-option", { connection: c.id, option: c.options[0].id });
   assert.equal(f.trip.offers.length, 0);
   assert.equal(f.trip.connections[0].options.length, 0);
+});
+
+test("cambiar la distribución reorganiza el ámbito, pide confirmar si hay posiciones manuales y se deshace y rehace", () => {
+  const f = fixture({ storedTrip: null }),
+    e = f.elements,
+    choose = (mode) => e["layout-mode"].onchange({ target: { value: mode } });
+  assert.equal(f.trip.layoutMode, "auto");
+  choose("horizontal");
+  const horizontal = JSON.stringify(f.trip.layout);
+  choose("circular");
+  const circular = JSON.stringify(f.trip.layout);
+  assert.equal(f.trip.layoutMode, "circular");
+  assert.notEqual(circular, horizontal);
+  assert.equal(e["layout-mode"].value, "circular");
+  e.undo.onclick();
+  assert.deepEqual([f.trip.layoutMode, JSON.stringify(f.trip.layout)], ["horizontal", horizontal]);
+  e.redo.onclick();
+  assert.deepEqual([f.trip.layoutMode, JSON.stringify(f.trip.layout)], ["circular", circular]);
+  // «Reorganizar grafo» usa el modo elegido y rehace las posiciones.
+  const id = state.trip.locations[0].id;
+  state.trip.layout[id] = { x: 7, y: 9, manual: true };
+  e.arrange.onclick();
+  assert.equal(state.trip.layout[id].manual, undefined);
+  assert.equal(JSON.stringify(f.trip.layout), circular);
+  assert.equal(JSON.parse(f.storage.get("travel-planner-v1")).layoutMode, "circular");
 });

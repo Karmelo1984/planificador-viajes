@@ -1,64 +1,64 @@
-/** Ruta obligatoria y su cobertura. */
-import * as M from "../../domain/index.js";
+/** Selector de ámbito del grafo: todo el viaje o un tramo obligatorio, con su cobertura. */
 import { $ } from "../utils/dom.js";
 import { state } from "../state/state.js";
-import { count, esc } from "../utils/format.js";
+import { esc } from "../utils/format.js";
+import { LEG_STATUS } from "../../domain/graph.js";
 
-const TONES = { uncovered: "bad", partial: "warn", covered: "good", verified: "good" };
-
-const CHECKS = { time: "Horarios", baggage: "Equipaje", cost: "Coste" };
+/** Marca compacta y texto accesible de cada estado de cobertura. */
+const MARKS = { uncovered: "○", partial: "◐", covered: "●", verified: "●", incompatible: "⚠" };
+const TONES = {
+  uncovered: "bad",
+  partial: "warn",
+  covered: "good",
+  verified: "good",
+  incompatible: "bad",
+};
 
 export const legName = (leg) => leg.from.city + " → " + leg.to.city;
 
+const chip = (label, leg, pressed, tone, mark, tip) =>
+  '<button type="button" class="scope-chip ' +
+  tone +
+  '" data-action="focus-leg"' +
+  (leg === null ? "" : ' data-leg="' + leg + '"') +
+  ' aria-pressed="' +
+  pressed +
+  '" data-tip="' +
+  tip +
+  '"><span aria-hidden="true">' +
+  mark +
+  "</span> " +
+  label +
+  "</button>";
+
 export function renderCoverage() {
-  const cov = state.comparison.coverage,
+  const cov = state.coverage,
     el = $("coverage");
-  el.hidden = !cov.configured && !state.trip.connections.length;
+  el.hidden = !cov.configured;
   if (!cov.configured) {
-    el.innerHTML = state.trip.connections.length
-      ? '<div class="coverage-heading"><h2>Ruta obligatoria pendiente</h2><p class="subtle">Las conexiones guardadas se conservan. Configura los destinos y países antes de comparar.</p></div>'
-      : "";
+    el.innerHTML = "";
     return;
   }
   el.innerHTML =
-    '<div class="coverage-heading"><h2>Ruta obligatoria</h2><p class="subtle">' +
-    cov.covered +
-    " de " +
-    cov.total +
-    " tramos cubiertos</p>" +
-    (state.focusLeg === null
-      ? ""
-      : '<button type="button" class="text-button" data-action="focus-leg">Ver viaje completo</button>') +
-    '</div><div class="coverage-grid">' +
+    '<span class="scope-label">Ámbito</span>' +
+    chip(
+      "Todo el viaje <small>" + cov.covered + "/" + cov.total + "</small>",
+      null,
+      state.focusLeg === null,
+      "",
+      "◎",
+      "ui.scopeAll",
+    ) +
     cov.legs
-      .map(
-        (l, i) =>
-          '<button type="button" class="coverage-leg ' +
-          l.status +
-          '" data-action="focus-leg" data-leg="' +
-          i +
-          '" aria-pressed="' +
-          (state.focusLeg === i) +
-          '" data-tip="ui.coverageLeg"><span class="coverage-leg-heading"><strong>' +
-          esc(legName(l)) +
-          '</strong><span class="pill ' +
-          TONES[l.status] +
-          '">' +
-          M.LEG_STATUS[l.status] +
-          "</span></span>" +
-          (l.covered
-            ? '<span class="subtle">' +
-              count(l.routeCount, "ruta posible", "rutas posibles") +
-              " · " +
-              Object.entries(CHECKS)
-                .map(([k, label]) => label + " " + (l.checks[k] ? "✓" : "✗"))
-                .join(" · ") +
-              "</span>"
-            : '<span class="subtle">Posible enlace pendiente: ' +
-              esc(l.suggestion.from.city + " → " + l.suggestion.to.city) +
-              "</span>") +
-          "</button>",
+      .map((l, i) =>
+        chip(
+          esc(legName(l)) + '<span class="visually-hidden"> · ' + LEG_STATUS[l.status] + "</span>",
+          i,
+          state.focusLeg === i,
+          TONES[l.status] + " " + l.status,
+          MARKS[l.status],
+          "ui.coverageLeg",
+        ),
       )
-      .join("") +
-    "</div>";
+      .join("");
 }

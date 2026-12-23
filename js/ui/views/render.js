@@ -2,18 +2,19 @@
 import * as M from "../../domain/index.js";
 import { $ } from "../utils/dom.js";
 import { state } from "../state/state.js";
-import { count, rangeLabel } from "../utils/format.js";
+import { count, esc, rangeLabel } from "../utils/format.js";
 import { pill } from "../components/html.js";
 import { renderCoverage } from "./route.js";
 import { renderGraph } from "./graph.js";
 import { renderList } from "./list.js";
 import { renderPanel } from "./panel.js";
 import { renderComparison } from "./comparison.js";
+import { renderItinerary } from "./itinerary.js";
 
 let cacheKey, cached;
 
-/** Recalcula las combinaciones solo si cambia algo de lo que dependen (no la disposición). */
-function comparison(trip) {
+/** Recalcula solo si cambia algo de lo que dependen el viaje y sus criterios (no la disposición). */
+function analysis(trip) {
   const key = JSON.stringify([
     trip.route,
     trip.locations,
@@ -21,13 +22,21 @@ function comparison(trip) {
     trip.offers,
     trip.travelers,
     trip.currency,
-    trip.requirements,
-    trip.groupRequirements,
+    trip.filters.requirements,
+    trip.filters.groupRequirements,
+    trip.filters.minConnection,
+    trip.filters.stays,
+    trip.filters.scope,
+    trip.itinerary,
     // Los husos cambian de día en múltiplos de 15 minutos.
     Math.floor(Date.now() / 900000),
   ]);
   if (key !== cacheKey) {
-    cached = M.combine(trip);
+    cached = {
+      comparison: M.compare(trip),
+      coverage: M.coverage(trip),
+      itinerary: M.resolveItinerary(trip),
+    };
     cacheKey = key;
   }
   return cached;
@@ -47,54 +56,57 @@ function pruneSelection() {
     ...trip.locations.map((l) => l.id),
     ...trip.connections.flatMap((c) => [c.id, ...c.options.map((o) => o.id)]),
   ]);
-  for (const id of Object.keys(trip.layout)) if (!ids.has(id)) delete trip.layout[id];
+  for (const layout of [trip.layout, ...Object.values(trip.legLayouts)])
+    for (const id of Object.keys(layout)) if (!ids.has(id)) delete layout[id];
+}
+
+const VIEWS = { plan: "plan-view", compare: "compare-view", itinerary: "itinerary-view" };
+
+/** Cabecera: nombre, viajeros, fechas y recorrido previsto. */
+function renderHeader() {
+  const { trip } = state,
+    range = rangeLabel(),
+    invalid = trip.connections.reduce(
+      (n, c) => n + c.options.filter((o) => M.optionRangeError(o, trip.route)).length,
+      0,
+    );
+  $("trip-summary").innerHTML =
+    "<strong>" +
+    esc(trip.title) +
+    "</strong>" +
+    pill(count(trip.travelers, "viajero", "viajeros")) +
+    (range ? pill(range) : "") +
+    (invalid
+      ? pill(count(invalid, "opción fuera de fechas", "opciones fuera de fechas"), "warn")
+      : "") +
+    (trip.demo ? pill("Datos ficticios", "warn") : "");
+  const stops = M.requiredStops(trip.route);
+  // Un regreso sin conexión se indica como pendiente; nunca se crea una arista por él.
+  const back = state.coverage.legs.at(-1),
+    pending =
+      trip.route.kind === "roundtrip" && back?.suggestion
+        ? " · Enlace pendiente: " +
+          [back.suggestion.from, back.suggestion.to].map((x) => x.name ?? x.city).join(" → ")
+        : "";
+  $("route-line").textContent = stops.length ? stops.map((s) => s.city).join(" → ") + pending : "";
 }
 
 export function render() {
   pruneSelection();
-  state.comparison = comparison(state.trip);
-  if (state.focusLeg !== null && !state.comparison.coverage.legs[state.focusLeg])
-    state.focusLeg = null;
-  $("trip-name").textContent = state.trip.title;
-  $("trip-description").textContent =
-    state.trip.notes || "Organiza tus trayectos y compara combinaciones completas.";
-  const invalidDates = state.trip.connections.reduce(
-    (n, c) => n + c.options.filter((o) => M.optionRangeError(o, state.trip.route)).length,
-    0,
-  );
-  $("trip-meta").innerHTML =
-    (rangeLabel() ? pill(rangeLabel()) : "") +
-    (invalidDates
-      ? pill(count(invalidDates, "opción fuera de fechas", "opciones fuera de fechas"), "warn")
-      : "") +
-    pill(count(state.trip.travelers, "viajero", "viajeros")) +
-    pill(state.trip.currency) +
-    pill(state.trip.route.kind === "roundtrip" ? "Ida y vuelta" : "Solo ida") +
-    Object.entries(M.BAGS)
-      .filter(([k]) => state.trip.requirements[k] || state.trip.groupRequirements[k])
-      .map(([k, label]) =>
-        pill(
-          state.trip.requirements[k] +
-            " " +
-            label.toLowerCase() +
-            "/persona" +
-            (state.trip.groupRequirements[k]
-              ? " + " + state.trip.groupRequirements[k] + " grupo"
-              : ""),
-        ),
-      )
-      .join("") +
-    (state.trip.demo ? pill("Datos ficticios", "warn") : "");
+  Object.assign(state, analysis(state.trip));
+  if (state.focusLeg !== null && !state.coverage.legs[state.focusLeg]) state.focusLeg = null;
+  renderHeader();
   $("combination-count").textContent = state.comparison.results.length.toLocaleString("es-ES");
-  $("tab-plan").classList.toggle("active", state.view === "plan");
-  $("tab-plan").setAttribute("aria-pressed", state.view === "plan");
-  $("tab-compare").classList.toggle("active", state.view === "compare");
-  $("tab-compare").setAttribute("aria-pressed", state.view === "compare");
-  $("plan-view").hidden = state.view !== "plan";
-  $("compare-view").hidden = state.view !== "compare";
+  for (const [view, id] of Object.entries(VIEWS)) {
+    const tab = $("tab-" + view);
+    tab.classList.toggle("active", state.view === view);
+    tab.setAttribute("aria-pressed", state.view === view);
+    $(id).hidden = state.view !== view;
+  }
   renderCoverage();
   renderList();
   renderPanel();
   renderGraph();
   if (state.view === "compare") renderComparison();
+  if (state.view === "itinerary") renderItinerary();
 }

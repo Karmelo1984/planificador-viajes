@@ -63,7 +63,7 @@ export function refreshLive(capture = true) {
     output("waiting-" + entry.key, "En escalas: " + duration(M.waitMinutes(seg)));
     output("fee-" + entry.key, money(c.fee));
     output("scale-cost-" + entry.key, money(lodging(stopHotels(seg))));
-    for (const k of M.selectedBags(state.trip)) {
+    for (const k of Object.keys(M.BAGS)) {
       const p = entry.key + "-bag-" + k + "-",
         b = seg.bags[k],
         n = M.bagCounts(b, travelers);

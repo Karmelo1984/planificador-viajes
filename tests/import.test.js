@@ -59,10 +59,9 @@ test("la copia original sin países, estaciones ni ruta se migra sin perder dato
   assert.equal(s.origin, "Valencia");
   assert.equal(s.originStation, "VLC");
   assert.equal(s.url, "https://example.test/offer?p=1&x=2");
-  assert.deepEqual(
-    loaded.route.stops.map((x) => x.minNights),
-    [0, 2, 5],
-  );
+  assert.deepEqual(Object.values(loaded.filters.stays), [2, 5]);
+  assert.ok(loaded.route.stops.every((x) => !("minNights" in x)));
+  assert.equal(loaded.filters.requirements.checked, t.requirements.checked);
   assert.ok(!("stages" in loaded));
   assert.ok(loaded.locations.some((l) => l.name === "VLC" && !l.provisional));
   assert.equal(M.rank(M.combine(loaded, fixedNow).results, "price")[0].total, 3479);
@@ -140,6 +139,6 @@ test("acepta copias históricas con fechas ya pasadas", () => {
 test("los datos actuales no se migran", () => {
   const t = M.demoTrip(fixedNow);
   assert.equal(M.importTrip(t), t);
-  delete t.groupRequirements;
+  delete t.filters.groupRequirements;
   assert.throws(() => M.importTrip(t));
 });

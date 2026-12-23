@@ -3,7 +3,7 @@ import { BAGS } from "../constants/baggage.js";
 import { uid } from "./utils.js";
 
 /** Versión del esquema JSON, independiente de la versión de la aplicación. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const newBag = () => ({
   included: null,
@@ -21,9 +21,32 @@ export const newBag = () => ({
 
 const emptyBag = () => Object.fromEntries(Object.keys(BAGS).map((k) => [k, newBag()]));
 
+const zeroBags = () => Object.fromEntries(Object.keys(BAGS).map((k) => [k, 0]));
+
+/** Criterios del comparador: neutros por defecto; no forman parte de la definición del viaje. */
+export const newFilters = () => ({
+  /** "all" (viaje completo) o índice del tramo obligatorio. */
+  scope: "all",
+  requirements: zeroBags(),
+  groupRequirements: zeroBags(),
+  maxBudget: null,
+  maxDuration: null,
+  maxTransfers: null,
+  minConnection: 0,
+  /** Estancia mínima por destino, por clave de parada (ver stayKey). */
+  stays: {},
+  /** Medios admitidos; vacío = todos. */
+  modes: [],
+  /** "any" o "confirmed" (solo horarios confirmados). */
+  schedule: "any",
+  /** "any", "noconflict" (sin incompatibles) o "compatible" (solo compatibles confirmados). */
+  baggage: "any",
+  sort: "price",
+});
+
 export const selectedBags = (trip) =>
   Object.keys(BAGS).filter(
-    (k) => trip.requirements[k] > 0 || (trip.groupRequirements?.[k] || 0) > 0,
+    (k) => trip.filters.requirements[k] > 0 || trip.filters.groupRequirements[k] > 0,
   );
 
 export const newRoute = () => ({
@@ -31,7 +54,6 @@ export const newRoute = () => ({
   stops: [],
   earliestDate: "",
   latestDate: "",
-  minConnection: 0,
 });
 
 export const newTrip = () => ({
@@ -40,8 +62,6 @@ export const newTrip = () => ({
   title: "Mi próximo viaje",
   travelers: 1,
   currency: "EUR",
-  requirements: { personal: 1, cabin: 0, checked: 1, special: 0 },
-  groupRequirements: { personal: 0, cabin: 0, checked: 0, special: 0 },
   notes: "",
   demo: false,
   locations: [],
@@ -50,7 +70,13 @@ export const newTrip = () => ({
   offers: [],
   /** Posiciones del grafo por id de ubicación (nodos) o de opción (tarjetas). No influyen en los cálculos. */
   layout: {},
-  sort: "price",
+  /** Posiciones de cada tramo obligatorio (por índice), independientes de las del viaje completo. */
+  legLayouts: {},
+  /** Distribución visual: "auto", "horizontal", "vertical" o "circular". */
+  layoutMode: "auto",
+  filters: newFilters(),
+  /** Itinerario elegido en el comparador: {id (ids de opción unidos por "|"), scope} o null. */
+  itinerary: null,
 });
 
 export const newLocation = (name = "", city = "", country = "", type = "other", zone = "") => ({

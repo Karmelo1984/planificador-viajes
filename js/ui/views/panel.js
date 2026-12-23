@@ -19,6 +19,7 @@ const CONNECTION_NOTES = {
 function bagSummary(seg, k) {
   const b = seg.bags[k] || M.newBag(),
     qty = M.bagTotal(seg, k, state.trip.travelers);
+  if (M.bagAdmission(b) !== "allowed") return M.BAGS[k] + ": " + M.BAG_ADMISSION[M.bagAdmission(b)];
   return (
     M.BAGS[k] +
     ": " +
@@ -135,17 +136,12 @@ export function renderPanel() {
   const list = { node: trip.locations, offer: trip.offers, connection: trip.connections },
     item = selection && list[selection.type].find((x) => x.id === selection.id),
     panels = { node: nodePanel, offer: offerPanel, connection: connectionPanel };
-  if (item) el.innerHTML = panels[selection.type](item);
-  else
-    el.innerHTML = M.routeReady(trip.route)
-      ? empty(
-          "Selecciona un elemento",
-          "Pulsa una ubicación o una arista del grafo para ver sus datos, o añade ubicaciones y conexiones.",
-        )
-      : empty(
-          "Define tu ruta",
-          "Configura el origen, los destinos obligatorios, sus países y el tipo de viaje.",
-        );
+  // Sin selección no se reserva espacio: el grafo ocupa todo el área de trabajo.
+  el.hidden = !item;
+  el.innerHTML = item
+    ? '<button type="button" class="button cancel icon-button panel-close" data-action="close-panel" aria-label="Cerrar panel" data-tip="ui.closePanel">×</button>' +
+      panels[selection.type](item)
+    : "";
 }
 
 function renderOption(connection, o) {
@@ -308,13 +304,11 @@ function renderSegment(o, t) {
           "</div>",
       )
       .join("") +
-    (M.selectedBags(state.trip).length
-      ? '<div class="baggage-lines">' +
-        M.selectedBags(state.trip)
-          .map((k) => '<div class="segment-note">' + esc(bagSummary(t, k)) + "</div>")
-          .join("") +
-        "</div>"
-      : "") +
+    '<div class="baggage-lines">' +
+    Object.keys(M.BAGS)
+      .map((k) => '<div class="segment-note">' + esc(bagSummary(t, k)) + "</div>")
+      .join("") +
+    "</div>" +
     (t.notes ? '<p class="segment-note">' + esc(t.notes) + "</p>" : "") +
     offerLink(t.url) +
     '</div><div class="segment-dates"' +
