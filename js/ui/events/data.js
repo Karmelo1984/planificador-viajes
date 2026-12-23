@@ -1,3 +1,4 @@
+import { ask } from "../components/confirm.js";
 import { MAX_IMPORT_BYTES } from "../../constants/limits.js";
 import { $ } from "../utils/dom.js";
 import { setTheme } from "../components/theme.js";
@@ -29,8 +30,13 @@ export function bindDataActions() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify("Viaje exportado.");
   };
-  $("new-trip").onclick = () => {
-    if (!confirm("¿Empezar un viaje nuevo? Exporta antes el actual si quieres conservarlo."))
+  $("new-trip").onclick = async () => {
+    if (
+      !(await ask(
+        "¿Empezar un viaje nuevo? Exporta antes el actual si quieres conservarlo.",
+        "Crear viaje",
+      ))
+    )
       return;
     replaceTrip(M.newTrip());
     changed("Viaje nuevo creado. Configúralo para empezar.");
@@ -43,7 +49,7 @@ export function bindDataActions() {
     try {
       if (file.size > MAX_IMPORT_BYTES) throw Error("El archivo supera 15 MB.");
       const next = M.importTrip(JSON.parse(await file.text()));
-      if (confirm("¿Sustituir el viaje actual por el archivo importado?")) {
+      if (await ask("¿Sustituir el viaje actual por el archivo importado?", "Importar viaje")) {
         replaceTrip(next);
         changed("Viaje importado.");
       }
@@ -53,21 +59,23 @@ export function bindDataActions() {
       e.target.value = "";
     }
   };
-  $("demo").onclick = () => {
+  $("demo").onclick = async () => {
     if (
-      confirm(
+      await ask(
         "¿Sustituir el viaje actual por el ejemplo ficticio? Exporta antes si quieres conservarlo.",
+        "Cargar ejemplo",
       )
     ) {
       replaceTrip(M.demoTrip());
       changed("Ejemplo cargado.");
     }
   };
-  $("reset").onclick = () => {
+  $("reset").onclick = async () => {
     if (
-      !confirm(
+      !(await ask(
         "¿Borrar todos los datos locales de este planificador, incluidas preferencias y copias de recuperación? Exporta antes si quieres conservar el viaje.",
-      )
+        "Borrar datos",
+      ))
     )
       return;
     try {

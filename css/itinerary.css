@@ -1,0 +1,179 @@
+.link-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.link-row .button {
+  margin-bottom: 3px;
+}
+
+.itinerary-head .actions,
+.saved-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.itinerary-head svg {
+  vertical-align: middle;
+}
+
+.trip-end {
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.trip-end b,
+.journey-info b,
+.bag-overview > b,
+.saved-links b {
+  color: var(--accent-text);
+}
+
+.duration-summary select {
+  font-size: 13px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bag-overview {
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+
+.bag-overview > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 6px;
+}
+
+.journey-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.journey-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: 13px;
+  margin: 6px 0;
+}
+
+.journey-info dt {
+  font-weight: 600;
+}
+
+.journey-info dd,
+.journey-note,
+.stay {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.journey-note,
+.wait {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.wait {
+  justify-self: center;
+  max-width: 94%;
+  text-align: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.journey-note,
+.wait.risk {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--edit-border);
+}
+
+.journey-note b {
+  color: inherit;
+}
+
+.saved-links {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.saved-links a {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 1100px) {
+  .itinerary-layout .summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .duration-summary {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0 12px;
+    align-items: center;
+  }
+
+  .duration-summary .metric-label {
+    grid-column: 1/-1;
+  }
+
+  .duration-summary select {
+    grid-column: 1/-1;
+    max-width: 300px;
+  }
+}
+
+@media (width < 850px) {
+  .itinerary-layout .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .itinerary-layout .summary-card:last-child {
+    display: block;
+    grid-column: auto;
+  }
+
+  .duration-summary,
+  .link-row {
+    display: block;
+  }
+
+  .link-row {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+
+  .journey-info dl {
+    grid-template-columns: 1fr;
+  }
+}

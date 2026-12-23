@@ -26,6 +26,9 @@ export function tipText(key, params = {}) {
 
 /** Clave del campo sin los prefijos de trayecto, escala, lado de la conexión o ruta. */
 export function fieldKey(name, inOption = false) {
+  if (/^linkLabel-/.test(name)) return "linkName";
+  if (/^linkUrl-/.test(name)) return "url";
+  if (/^term-/.test(name)) return "fareTerms";
   const key = String(name)
     .replace(/^t\d+-/, "")
     .replace(/^stop-\d+-/, "")

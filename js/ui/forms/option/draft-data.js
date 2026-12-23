@@ -1,4 +1,5 @@
 /** Editor de opción: lectura del formulario y conversión del borrador al modelo. */
+import { FARE_FIELDS } from "../../../constants/itinerary.js";
 import * as M from "../../../domain/index.js";
 import { state } from "../../state/state.js";
 import { NEW } from "../../../constants/forms.js";
@@ -67,6 +68,13 @@ function captureSession(form) {
 export function captureOptionDraft(form) {
   if (!state.optionDraft) return;
   captureSession(form);
+  const d = state.optionDraft;
+  for (const key of Object.keys(FARE_FIELDS))
+    d.terms[key] = form.get("term-" + key) ?? d.terms[key] ?? "";
+  d.links.forEach((l, i) => {
+    l.label = form.get("linkLabel-" + i) ?? l.label;
+    l.url = form.get(i ? "linkUrl-" + i : "url") ?? l.url;
+  });
   if (form.get("daysShown") !== null)
     state.optionDraft.days = Object.keys(M.WEEKDAYS)
       .map(Number)

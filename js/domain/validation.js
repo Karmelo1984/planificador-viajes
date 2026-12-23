@@ -1,3 +1,4 @@
+import { NAME_LIMIT } from "../constants/limits.js";
 /** Validación del modelo actual (frontera de confianza). Lo antiguo se migra antes. */
 import {
   MAX_CONNECTIONS,
@@ -17,6 +18,7 @@ import { CURRENCIES } from "../constants/money.js";
 import { offsetMinutes, validDay, validLocal, zoneFor } from "./time.js";
 import { knownCountry } from "./places.js";
 import { allHotels } from "./stops.js";
+import { FARE_FIELDS } from "../constants/itinerary.js";
 import { isHttpUrl } from "./utils.js";
 import { bagValid } from "./baggage.js";
 import { price } from "./money.js";
@@ -80,7 +82,7 @@ export function validateTrip(data) {
   // Los viajes guardados antes de existir estas preferencias reciben sus valores iniciales.
   if (data && typeof data === "object") {
     data.legLayouts ??= {};
-    data.layoutMode ??= "auto";
+    data.layoutMode ??= "circular";
   }
   const str = (v, max = 2000) => typeof v === "string" && v.length <= max;
   const nonnegative = (v) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0);
@@ -99,7 +101,7 @@ export function validateTrip(data) {
       ids.add(v);
       return true;
     };
-  const named = (v) => str(v, 150) && !!v.trim();
+  const named = (v) => str(v, NAME_LIMIT) && !!v.trim();
   const link = (v) => str(v, MAX_URL_LENGTH) && (v === "" || isHttpUrl(v));
   if (
     !data ||
@@ -205,6 +207,17 @@ export function validateTrip(data) {
         !named(o.name) ||
         !str(o.notes) ||
         !link(o.url) ||
+        (o.terms !== undefined &&
+          (!o.terms ||
+            typeof o.terms !== "object" ||
+            Array.isArray(o.terms) ||
+            !Object.entries(o.terms).every(
+              ([key, v]) => Object.hasOwn(FARE_FIELDS, key) && str(v),
+            ))) ||
+        (o.linkName !== undefined && !str(o.linkName, NAME_LIMIT)) ||
+        (o.links !== undefined &&
+          (!Array.isArray(o.links) ||
+            !o.links.every((l) => l && named(l.label) && l.url && link(l.url)))) ||
         typeof o.standalone !== "boolean" ||
         !money(o.extraPrice) ||
         !Number.isInteger(o.minConnection) ||

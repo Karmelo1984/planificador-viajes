@@ -1,3 +1,4 @@
+import { ask } from "../../components/confirm.js";
 /** Editor de opción: validación y guardado. */
 import { MAX_OPTIONS_PER_CONNECTION } from "../../../constants/limits.js";
 import { NEW } from "../../../constants/forms.js";
@@ -153,7 +154,12 @@ function buildOption(d) {
     boardingMargin,
     schedule,
     notes: String(m.notes).trim(),
-    url: validateLink(m.url, "Reserva"),
+    url: validateLink(d.links[0]?.url ?? m.url, "Reserva"),
+    linkName: d.links[0]?.label.trim() || "",
+    links: d.links
+      .slice(1)
+      .map((l) => ({ label: l.label.trim(), url: validateLink(l.url, "Enlace") })),
+    terms: Object.fromEntries(Object.entries(d.terms).map(([k, v]) => [k, v.trim()])),
     standalone: m.standalone,
     segments,
   };
@@ -178,7 +184,7 @@ function returnEndpoints(ret) {
   lockEndpoints(ret);
 }
 
-export function saveOptionDraft(form) {
+export async function saveOptionDraft(form) {
   captureOptionDraft(form);
   const s = state.optionSession,
     roundtrip = s.modality === "roundtrip",
@@ -236,7 +242,7 @@ export function saveOptionDraft(form) {
     !roundtrip && s.offerId && state.trip.offers.some((o) => o.id === s.offerId)
       ? "Esta opción dejará de estar vinculada a su oferta de ida y vuelta y la oferta se eliminará. ¿Continuar?"
       : "";
-  if (dropped && !confirm(dropped)) return false;
+  if (dropped && !(await ask(dropped))) return false;
   // Se valida sobre una copia: si algo falla no se escribe ninguna parte.
   const candidate = structuredClone(state.trip);
   commitSession(candidate, s, built);

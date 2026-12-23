@@ -1,6 +1,6 @@
 # Planificador de viajes
 
-Aplicación web estática (versión 1.0.0) para planificar viajes multidestino y comparar combinaciones de transporte y alojamiento. HTML, CSS y JavaScript nativos: sin backend, compilación, dependencias de ejecución ni servicios externos.
+Aplicación web estática (versión 1.0.0) para planificar viajes multidestino y comparar combinaciones de transporte y alojamiento. HTML, CSS y JavaScript nativos: sin backend, compilación ni servicios externos. La exportación a PDF carga su biblioteca local bajo demanda.
 
 ## Alcance y funcionalidades
 
@@ -11,6 +11,20 @@ Aplicación web estática (versión 1.0.0) para planificar viajes multidestino y
 - Guardado local, exportación e importación JSON y temas claro (predeterminado) y oscuro.
 
 No busca ofertas, no consulta precios ni horarios reales, no usa mapas ni geolocalización y no convierte divisas.
+
+## Guía de navegación
+
+La primera pestaña, **Instrucciones**, ilustra los seis pasos con datos ficticios. El inicio sigue en **Planificación**. Las acciones de creación mantienen sus etiquetas y las herramientas del grafo tienen iconos con ayuda al pasar el cursor o enfocar con el teclado.
+
+En **Precio y condiciones** de cada opción, registra cambios, cancelación, asientos y otras condiciones. Añade enlaces con nombre y URL web. La modalidad de compra del itinerario procede del cálculo de ofertas. El esquema 5 conserva la URL original y admite los campos opcionales `terms`, `linkName` y `links`.
+
+El **Comparador** muestra todas las combinaciones calculadas sin paginación. Se mantienen los límites de exploración del optimizador.
+
+En **Comparador**, abre «Equipaje y restricciones del viaje» para ajustar los criterios. Selecciona una fila para consultar el detalle junto a los resultados o encima de ellos en pantallas estrechas. «Usar este itinerario» guarda la elección. En **Itinerario**, consulta la cronología con el equipaje, las condiciones, los enlaces y las notas siempre visibles. La duración total incluye las estancias. El tiempo en transporte excluye las esperas y se etiqueta como estimado si hay servicios flexibles.
+
+**Exportar PDF** descarga el itinerario en A4 con el recorrido, los transbordos y el detalle completo. El selector aplica la hora local de cada extremo o una zona común de salida o llegada a cada pareja de horas. La duración real se conserva. El PDF utiliza la misma referencia horaria. Las notas extensas continúan en tarjetas independientes.
+
+La vista y la exportación comparten `js/ui/itinerary/model.js`. Los ajustes de impresión, etiquetas y URL pública se encuentran en `js/constants/itinerary.js`. Se incluye pdfmake 0.2.23 con Liberation Sans en `js/vendor/pdfmake/`, junto con sus licencias. La generación se realiza en el navegador.
 
 ## Requisitos de desarrollo
 
@@ -53,12 +67,12 @@ Al entrar por primera vez se carga un **escenario ficticio** con dos viajeros: d
 
 ### Editor gráfico
 
-- Clic o Intro en un nodo, arista o indicador de oferta muestra sus datos en el panel derecho. Todos los elementos tienen tooltip (ratón, teclado o toque) con su significado y consecuencias.
+- Clic o Intro en un nodo, arista o indicador de oferta muestra sus datos en el panel derecho. Las tarjetas tienen ayuda personalizada. El fondo y las líneas se explican en la leyenda inferior.
 - Los **nodos** (ubicaciones físicas) son verdosos y las **aristas** (conexiones de transporte: línea, flecha y tarjeta) azuladas. Origen y destinos obligatorios llevan borde verde reforzado; lo seleccionado refuerza su borde sin cambiar de color.
 - Cada **tarjeta de nodo** muestra ciudad, desfase UTC, llegadas, salidas (primera y última hora; no implica disponibilidad continua) y «Desde origen»: el menor coste conocido del grupo sumando conexiones dirigidas. No es el precio de un itinerario verificado en el tiempo; si falta algún precio en todos los caminos aparece «Sin confirmar».
 - Cada opción tiene su **tarjeta de arista** con precio del grupo, salida, llegada en hora local y duración real. Línea continua: horario fijo; discontinua: servicio regular o bajo demanda.
 - Arrastra los nodos y las tarjetas de arista (o usa las flechas con un nodo enfocado). Las posiciones se guardan solas en el navegador y en el JSON, por id de ubicación (nodos) o de opción (tarjetas); se conservan al editar y no influyen en los cálculos; un nodo nuevo ocupa un hueco cercano a sus conexiones. Arrastra el fondo (o flechas) para desplazar; Ctrl/⌘ + rueda, pellizco o `+`/`-` para el zoom.
-- «Centrar grafo» solo ajusta desplazamiento y zoom. el selector «Distribución» (Automática, Horizontal, Vertical o Circular) fija cómo se reparte el grafo y «Reorganizar grafo» recalcula las posiciones del ámbito visible con ese modo; ambos piden confirmación si has movido nodos a mano y se pueden deshacer. La automática elige la mejor candidata por solapes, cruces, zoom y aprovechamiento del lienzo; en un viaje de ida y vuelta suele ser la circular (origen único, destinos en el perímetro por orden de visita). Cada ámbito (viaje completo o tramo) guarda sus posiciones. La distribución es solo visual: no crea conexiones ni cambia el optimizador.
+- «Centrar grafo» solo ajusta desplazamiento y zoom. La distribución inicial es circular y se respeta el modo guardado al volver a abrir un viaje. El selector «Distribución» (Automática, Horizontal, Vertical o Circular) fija cómo se reparte el grafo y «Reorganizar grafo» recalcula las posiciones del ámbito visible con ese modo; ambos piden confirmación si has movido nodos a mano y se pueden deshacer. La automática elige la mejor candidata por solapes, cruces, zoom y aprovechamiento del lienzo; en un viaje de ida y vuelta suele ser la circular (origen único, destinos en el perímetro por orden de visita). Cada ámbito (viaje completo o tramo) guarda sus posiciones. La distribución es solo visual: no crea conexiones ni cambia el optimizador.
 - Las aristas se trazan en ortogonal, con carriles propios, esquivando nodos y tarjetas. En grafos muy densos puede quedar algún cruce o tramo corto compartido, y el trazado tarda más (unos 2 s con 160 aristas).
 - Barra del grafo: «Vista lista», «Distribución», «Reorganizar grafo», «Centrar grafo» y zoom (auxiliares) y, juntos, «Añadir ubicación» y «Añadir conexión» (creación). El panel contextual solo ofrece acciones del elemento seleccionado. «Posiciones guardadas» es solo un indicador.
 - «Vista lista» agrupa las mismas conexiones por ciudad de origen en urbanas, nacionales e internacionales.
@@ -173,7 +187,7 @@ Reglas para mantener la separación:
 
 ## Validación y pruebas
 
-Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las cuatro E2E (Playwright) recorren configuración y comparación, el editor gráfico, persistencia con exportación e importación y el alta de una oferta de ida y vuelta. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
+Las pruebas unitarias cubren fechas y zonas horarias, grafo, compatibilidad temporal, precios, equipaje, alojamientos, validación, migración e importación; las de integración usan un DOM simulado. Las cinco E2E (Playwright) recorren configuración y comparación, el editor gráfico, persistencia con exportación e importación y el alta de una oferta de ida y vuelta. No hay pruebas en otros navegadores ni regresión visual automatizada. Ver `CONTRIBUTING.md`.
 
 ## Privacidad y limitaciones conocidas
 

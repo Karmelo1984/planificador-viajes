@@ -1,3 +1,5 @@
+import { RESERVATION } from "../../../constants/itinerary.js";
+import { ask } from "../../components/confirm.js";
 /** Editor de opción: apertura y cambios del borrador. */
 import {
   MAX_PIECE_PRICES,
@@ -91,6 +93,11 @@ function buildDraft(connection, from, to, original, role) {
       to,
       original,
       opt,
+      terms: { ...opt.terms },
+      links: [
+        ...(opt.url ? [{ label: opt.linkName || RESERVATION, url: opt.url }] : []),
+        ...(opt.links || []).map((l) => ({ ...l })),
+      ],
       metadata: {
         name: opt.name,
         extraPrice: opt.extraPrice ?? "",
@@ -162,14 +169,19 @@ function applyReturnEndpoints(d) {
   lockEndpoints(d);
 }
 
-export function refreshDraft(action, ids = {}) {
+export async function refreshDraft(action, ids = {}) {
   const d = state.optionDraft;
   if (!d) return;
   captureOptionDraft(new FormData($("dialog-form")));
   const i = d.entries.findIndex((e) => e.key === ids.key),
     entry = d.entries[i],
     stop = entry?.stops[Number(ids.index)];
-  if (action === "draft-tab") {
+  if (action === "link-add") {
+    d.links.push({ label: "", url: "" });
+  } else if (action === "link-remove") {
+    d.links.splice(Number(ids.index), 1);
+    d.metadata.url = d.links[0]?.url || "";
+  } else if (action === "draft-tab") {
     d.tab = ids.tab;
   } else if (action === "draft-select") {
     d.openKey = ids.key;
@@ -200,7 +212,11 @@ export function refreshDraft(action, ids = {}) {
     [d.entries[i], d.entries[j]] = [d.entries[j], d.entries[i]];
     d.openKey = d.entries[j].key;
   } else if (entry && action === "stop-none") {
-    if (entry.stops.length && !confirm("¿Eliminar las escalas registradas y sus hoteles?")) return;
+    if (
+      entry.stops.length &&
+      !(await ask("¿Eliminar las escalas registradas y sus hoteles?", "Eliminar"))
+    )
+      return;
     entry.stops = [];
   } else if (
     entry &&
@@ -212,11 +228,11 @@ export function refreshDraft(action, ids = {}) {
     }
     entry.stops.push({ ...M.newLayover(), hours: "", minutes: "" });
   } else if (entry && action === "stop-remove" && stop) {
-    if (stop.hotel && !confirm("¿Eliminar esta escala y su alojamiento?")) return;
+    if (stop.hotel && !(await ask("¿Eliminar esta escala y su alojamiento?", "Eliminar"))) return;
     entry.stops.splice(Number(ids.index), 1);
   } else if (entry && action === "stop-hotel" && stop) {
     if (stop.hotel) {
-      if (!confirm("¿Eliminar el alojamiento de esta escala?")) {
+      if (!(await ask("¿Eliminar el alojamiento de esta escala?", "Eliminar"))) {
         redrawOption();
         return;
       }
@@ -238,9 +254,9 @@ export function refreshDraft(action, ids = {}) {
         );
   } else if (entry && action === "bag-split-surcharge") {
     if (
-      !confirm(
+      !(await ask(
         "Sustituir el suplemento anterior por los precios por bulto. El importe anterior no se sumará. ¿Continuar?",
-      )
+      ))
     )
       return;
     entry.historicSurcharge = null;

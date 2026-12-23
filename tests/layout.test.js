@@ -135,7 +135,7 @@ test("modo y posiciones por ámbito sobreviven a exportar e importar; lo antiguo
   const old = JSON.parse(JSON.stringify(t));
   delete old.layoutMode;
   delete old.legLayouts;
-  assert.deepEqual([M.importTrip(old).layoutMode, M.importTrip(old).legLayouts], ["auto", {}]);
+  assert.deepEqual([M.importTrip(old).layoutMode, M.importTrip(old).legLayouts], ["circular", {}]);
   for (const bad of [
     { layoutMode: "espiral" },
     { legLayouts: { x: {} } },

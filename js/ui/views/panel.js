@@ -7,7 +7,16 @@ import { optionSummary } from "./summary.js";
 import { connectionKind } from "./list.js";
 import { MODE_ICONS } from "../../constants/icons.js";
 import { offerPanel, offerPills } from "./offers.js";
-import { action, button, costs, empty, offerLink, pill, status } from "../components/html.js";
+import {
+  action,
+  button,
+  costs,
+  empty,
+  optionLinks,
+  offerLink,
+  pill,
+  status,
+} from "../components/html.js";
 
 const CONNECTION_NOTES = {
   same: "",
@@ -249,7 +258,7 @@ function optionDetails(connection, o, c) {
     html +
     '<div class="actions">' +
     action("+ Hotel", "add-hotel", ids) +
-    offerLink(o.url, "Oferta conjunta") +
+    optionLinks(o) +
     "</div></div>"
   );
 }

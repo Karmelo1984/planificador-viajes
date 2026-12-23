@@ -7,8 +7,7 @@ import { optionSummary } from "./summary.js";
 import { cardText, ensureLayout, graphModel } from "./graph-model.js";
 import { registerTipParams, tipText } from "../components/tooltip.js";
 
-/** Alto en píxeles de la leyenda superpuesta al lienzo. */
-const LEGEND_HEIGHT = 60;
+import { iconButton } from "../components/icons.js";
 
 let routeKey, routes, bounds, last;
 
@@ -96,9 +95,7 @@ function lineMarkup(item) {
     '<g class="edge' +
     item.classes +
     target(item) +
-    ' tabindex="0" role="button" data-tip="' +
-    (item.option ? "graph.edge" : "graph.edgeEmpty") +
-    '" aria-label="' +
+    ' tabindex="0" role="button" aria-label="' +
     esc(item.title) +
     '"><path class="edge-hit" d="' +
     path +
@@ -144,7 +141,9 @@ function tagMarkup(item, selectedOffer) {
     '<g class="edge-tag' +
     item.classes +
     target(item) +
-    ' transform="translate(' +
+    ' data-tip="' +
+    (item.option ? "graph.edge" : "graph.edgeEmpty") +
+    '" transform="translate(' +
     label.x +
     " " +
     label.y +
@@ -177,9 +176,7 @@ function nodeMarkup(node, classes) {
     node.y +
     ')" tabindex="0" role="button" aria-label="' +
     esc(label) +
-    '"><title>' +
-    esc(label) +
-    '</title><rect class="card" width="' +
+    '" data-tip="graph.node"><rect class="card" width="' +
     node.width +
     '" height="' +
     node.height +
@@ -191,7 +188,7 @@ function nodeMarkup(node, classes) {
     node.width +
     '" cy="' +
     node.height / 2 +
-    '" r="7"><title>Arrastra para crear una conexión</title></circle></g>'
+    '" r="7"></circle></g>'
   );
 }
 
@@ -230,7 +227,7 @@ export function fit(ids) {
     w = Math.max(...boxes.map((b) => b.x + b.width)) + 30 - x,
     h = Math.max(...boxes.map((b) => b.y + b.height)) + 30 - y,
     // La leyenda ocupa el borde inferior del lienzo, con independencia del zoom.
-    usable = height - LEGEND_HEIGHT,
+    usable = height - ($("graph-legend").offsetHeight || 42) - 12,
     k = Math.min(1.2, width / w, usable / h);
   state.viewport = {
     x: Math.max(0, (width - w * k) / 2) - x * k,
@@ -315,7 +312,11 @@ export function renderGraph() {
   $("graph-empty").hidden = trip.locations.length > 0;
   $("graph-view").hidden = state.graphMode !== "graph";
   $("list-view").hidden = state.graphMode !== "list";
-  $("view-mode").textContent = state.graphMode === "graph" ? "Vista lista" : "Vista grafo";
+  iconButton(
+    $("view-mode"),
+    state.graphMode === "graph" ? "list" : "graph",
+    state.graphMode === "graph" ? "Vista lista" : "Vista grafo",
+  );
   if (state.fitPending) fit();
   else applyViewport();
 }

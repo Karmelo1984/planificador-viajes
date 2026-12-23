@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/layout.css" />
     <link rel="stylesheet" href="css/options.css" />
     <link rel="stylesheet" href="css/comparison.css" />
+    <link rel="stylesheet" href="css/itinerary.css" />
     <link rel="stylesheet" href="css/dialog.css" />
     <link rel="stylesheet" href="css/option-form.css" />
     <link rel="stylesheet" href="css/coverage.css" />
@@ -27,7 +28,11 @@
   <body>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Planificador de viajes"
-        ><span class="brand-symbol" aria-hidden="true">↗</span
+        ><span class="brand-symbol" aria-hidden="true"
+          ><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path
+              d="M21.6 2.4c-1-1-2.8-.2-4 1L13 8 4 6 2 8l7 4-4 5-3-.3-1 1.2 3.4 1.7L6 23l1.3-1-.3-3 5-4 4 7 2-2-2-9 4.6-4.6c1.2-1.2 2-3 1-4Z"
+            /></svg></span
         ><span>Planificador <span class="brand-light">de viajes</span></span></a
       >
       <div id="trip-summary" class="trip-summary" aria-live="polite"></div>
@@ -67,7 +72,8 @@
       </div>
     </header>
     <nav class="tabs" aria-label="Espacios de trabajo">
-      <button id="tab-plan" type="button" class="tab active" aria-pressed="true">
+      <button id="tab-guide" class="tab" type="button" aria-pressed="false">Instrucciones</button
+      ><button id="tab-plan" type="button" class="tab active" aria-pressed="true">
         Planificación
       </button>
       <button id="tab-compare" type="button" class="tab" aria-pressed="false">
@@ -79,6 +85,68 @@
     <main class="shell">
       <div id="storage-warning" class="notice warning" role="status" hidden></div>
       <div id="message" class="toast" role="status" aria-live="polite" hidden></div>
+      <section id="guide-view" hidden>
+        <h1>Cómo planificar tu viaje</h1>
+        <p>
+          Desde la puerta de casa hasta el regreso. Sigue este ejemplo de Valencia a Seúl y Tokio
+          con dos viajeros.
+        </p>
+        <div class="steps">
+          <article class="panel">
+            <h2><span>01</span> Configura el recorrido</h2>
+            <p>
+              En Configurar, indica viajeros, moneda y fechas. Escribe las ciudades en orden de
+              visita. Con ida y vuelta, el regreso al origen se añade automáticamente.
+            </p>
+            <div class="sample">Valencia → Seúl → Tokio → Valencia</div>
+          </article>
+          <article class="panel">
+            <h2><span>02</span> Añade ubicaciones</h2>
+            <p>
+              En Planificación, crea los lugares exactos por los que pasarás. Una estación y un
+              aeropuerto de la misma ciudad son dos ubicaciones distintas.
+            </p>
+            <div class="sample"><b>Casa</b> → <b>Joaquín Sorolla</b> → <b>Atocha</b></div>
+          </article>
+          <article class="panel">
+            <h2><span>03</span> Conecta los puntos</h2>
+            <p>
+              Selecciona el origen y pulsa Añadir conexión. Registra cada alternativa con su precio,
+              equipaje y horas locales. Incluye las escalas del billete dentro de la opción.
+            </p>
+            <div class="sample">
+              <b>Atocha</b> <span>Taxi · 25 min<br />Cercanías · 40 min</span> <b>Barajas T4</b>
+            </div>
+          </article>
+          <article class="panel">
+            <h2><span>04</span> Revisa el grafo</h2>
+            <p>
+              Elige Todo el viaje o un tramo. Arrastra las tarjetas para ordenarlas. Centrar ajusta
+              el zoom y Reorganizar recalcula las posiciones. Revisa los enlaces pendientes antes de
+              comparar.
+            </p>
+            <div class="sample"><b>Ubicación</b> → <span>Transporte</span> → <b>Ubicación</b></div>
+          </article>
+          <article class="panel">
+            <h2><span>05</span> Compara alternativas</h2>
+            <p>
+              En Comparador, filtra por presupuesto, esperas, transporte y equipaje. Selecciona una
+              fila para leer el detalle. Solo Usar este itinerario guarda tu elección.
+            </p>
+            <div class="sample">2 viajeros × 1 maleta + 1 extra del grupo = 3 maletas</div>
+          </article>
+          <article class="panel">
+            <h2><span>06</span> Consulta y guarda</h2>
+            <p>
+              En Itinerario, revisa las horas locales, estancias y costes. Los datos se guardan en
+              este navegador. Exporta una copia antes de borrar los datos o cambiar de dispositivo.
+            </p>
+            <div class="sample">
+              Archivo → Exportar JSON · Para recuperar el viaje, usa Importar JSON
+            </div>
+          </article>
+        </div>
+      </section>
       <section id="plan-view" class="workspace">
         <section id="coverage" class="coverage-bar" aria-label="Ámbito del grafo" hidden></section>
         <div class="graph-toolbar" role="toolbar" aria-label="Herramientas del grafo">
@@ -172,10 +240,11 @@
               <p id="graph-empty" class="graph-empty" hidden>
                 Añade ubicaciones y conéctalas para construir el viaje.
               </p>
-              <ul class="graph-legend" aria-label="Leyenda">
+              <ul class="graph-legend" id="graph-legend" aria-label="Leyenda">
                 <li><i class="legend-line"></i>Horario fijo</li>
                 <li><i class="legend-line flexible"></i>Horario flexible o bajo demanda</li>
                 <li><i class="legend-node"></i>Origen o destino obligatorio</li>
+                <li>Arrastra para mover · Flechas para desplazar · + / − para ampliar o reducir</li>
               </ul>
             </div>
           </div>
@@ -191,10 +260,12 @@
       <section id="compare-view" class="analysis" hidden>
         <div id="compare-controls" class="panel compare-controls"></div>
         <div id="summary" class="summary-grid" aria-label="Resumen"></div>
-        <section class="panel comparison-panel">
-          <div id="comparison"></div>
-        </section>
-        <section class="panel detail-panel" id="combination-detail" hidden></section>
+        <div class="results-layout">
+          <section class="panel comparison-panel">
+            <div id="comparison"></div>
+          </section>
+          <section class="panel detail-panel" id="combination-detail" hidden></section>
+        </div>
       </section>
       <section id="itinerary-view" class="analysis" hidden></section>
     </main>
@@ -202,6 +273,16 @@
       <span>Planificador de viajes · v1.0.0</span>
       <span id="save-status">Datos guardados en este navegador</span>
     </footer>
+    <dialog id="decision" aria-labelledby="decision-title" aria-describedby="decision-text">
+      <form method="dialog">
+        <div class="dialog-header"><h2 id="decision-title">Confirmar acción</h2></div>
+        <p class="dialog-body" id="decision-text"></p>
+        <div class="dialog-footer">
+          <button class="button cancel" id="decision-cancel" value="no" autofocus>Cancelar</button
+          ><button id="decision-accept" class="button save" value="yes">Continuar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <form id="dialog-form">
         <div class="dialog-header">

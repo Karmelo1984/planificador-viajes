@@ -60,7 +60,12 @@ function pruneSelection() {
     for (const id of Object.keys(layout)) if (!ids.has(id)) delete layout[id];
 }
 
-const VIEWS = { plan: "plan-view", compare: "compare-view", itinerary: "itinerary-view" };
+const VIEWS = {
+  guide: "guide-view",
+  plan: "plan-view",
+  compare: "compare-view",
+  itinerary: "itinerary-view",
+};
 
 /** Cabecera: nombre, viajeros, fechas y recorrido previsto. */
 function renderHeader() {

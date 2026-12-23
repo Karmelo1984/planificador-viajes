@@ -1,3 +1,4 @@
+import { ask } from "../components/confirm.js";
 /** Formulario de configuración del viaje. */
 import * as M from "../../domain/index.js";
 import { $ } from "../utils/dom.js";
@@ -184,7 +185,7 @@ export function refreshTripDraft(kind, ids) {
   refreshDialogFields();
 }
 
-function saveTripDraft(form) {
+async function saveTripDraft(form) {
   captureTripDraft(form);
   const d = state.tripDraft,
     m = d.meta,
@@ -220,7 +221,7 @@ function saveTripDraft(form) {
   if (
     m.currency !== state.trip.currency &&
     state.trip.connections.some((s) => s.options.length) &&
-    !confirm("Cambiar la moneda no convierte los importes. ¿Continuar?")
+    !(await ask("Cambiar la moneda no convierte los importes. ¿Continuar?"))
   )
     return false;
   const candidate = {
@@ -250,10 +251,10 @@ function saveTripDraft(form) {
     );
     if (
       affected &&
-      !confirm(
+      !(await ask(
         count(affected, "opción quedará", "opciones quedarán") +
           " fuera de las fechas del viaje. Se conservarán, pero no se incluirán en las combinaciones hasta corregirlas. ¿Continuar?",
-      )
+      ))
     )
       return false;
   }

@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 test.beforeEach(async ({ page }) => {
   // Reloj fijo: las fechas de los recorridos no caducan.
   await page.clock.setFixedTime(new Date("2026-12-20T12:00:00Z"));
-  page.on("dialog", (dialog) => dialog.accept());
+
   await page.goto("/");
 });
 
@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
 const fileMenu = async (page, name) => {
   await page.getByRole("button", { name: /Archivo/ }).click();
   await page.getByRole("menuitem", { name }).click();
+  if (name === "Limpiar datos locales") await page.locator("#decision-accept").click();
 };
 
 const save = async (page) => {
@@ -152,7 +153,12 @@ test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y
 
   // Reorganizar pide confirmación y sustituye las posiciones manuales.
   await page.getByRole("button", { name: "Reorganizar grafo" }).click();
-  expect(Object.values(await stored()).some((p) => p.manual)).toBe(false);
+  await page.locator("#decision-cancel").click();
+  await expect(page.locator("#decision")).toBeHidden();
+  expect(await stored()).toEqual(moved);
+  await page.getByRole("button", { name: "Reorganizar grafo" }).click();
+  await page.locator("#decision-accept").click();
+  await expect.poll(async () => Object.values(await stored()).some((p) => p.manual)).toBe(false);
   await center();
 
   await node("Barajas T4").click();
@@ -173,11 +179,33 @@ test("editor gráfico: seleccionar, arrastrar y editar una opción con escalas y
   await expect(page.locator("#bag-price-t0-bag-checked-")).toContainText("60,00");
   await page.getByRole("tab", { name: "Precio y condiciones" }).click();
   await expect(page.locator("#fee-t0")).toContainText("60,00");
+  await page.locator("#f-term-changes").fill("Cambios con coste");
+  await page.locator("[data-action=link-add]").click();
+  await page.locator('input[name^="linkLabel-"]').last().fill("Equipaje");
+  await page.locator(".link-row input[type=url]").last().fill("https://example.org/equipaje");
   const expected = await total.textContent();
   await save(page);
   const card = page.locator(".option-card.current");
   await expect(card.locator(".option-header strong")).toHaveText(expected);
   await expect(card).toContainText("Roma");
+  await expect(card.getByRole("link", { name: "Equipaje ↗", exact: true })).toHaveAttribute(
+    "href",
+    "https://example.org/equipaje",
+  );
+  await page.click("#tab-compare");
+  await expect(page.locator("tr[data-combo]")).toHaveCount(64);
+  await page
+    .locator("tr[data-combo]")
+    .filter({ hasText: "Barajas T4" })
+    .first()
+    .locator("button")
+    .click();
+  await page.click("[data-action=choose-itinerary]");
+  await expect(page.locator("#itinerary-view")).toContainText("Cambios con coste");
+  const download = page.waitForEvent("download");
+  await page.click("[data-action=export-pdf]");
+  const pdf = await fs.readFile(await (await download).path());
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
 });
 
 test("persistencia, exportación, restablecimiento e importación", async ({ page }) => {
@@ -199,6 +227,7 @@ test("persistencia, exportación, restablecimiento e importación", async ({ pag
   await fileMenu(page, "Limpiar datos locales");
   await expect(page.locator(".node")).toHaveCount(0);
   await page.locator("#import-file").setInputFiles(file);
+  await page.locator("#decision-accept").click();
   await expect(page.locator("#trip-summary")).toContainText("Viaje conservado");
   expect(await stored()).toEqual(original);
 });

@@ -6,6 +6,10 @@
 export const TIPS = {
   /** Botones con data-action. */
   actions: {
+    "link-add": "Añade otro enlace con nombre a esta opción y a su itinerario.",
+    "link-remove": "Quita este enlace al guardar. Cancelar conserva los datos anteriores.",
+    "export-pdf":
+      "Descarga el itinerario con las horas mostradas, notas y enlaces. Revisa los datos privados antes de compartirlo.",
     "select-connection":
       "Abre la conexión en el panel contextual para ver y gestionar sus opciones.",
     "select-option": "Selecciona esta opción y resalta su arista en el grafo.",
@@ -66,8 +70,7 @@ export const TIPS = {
     "delete-hotel": "Elimina el hotel y su coste de la opción.",
     "show-combo":
       "Muestra el detalle completo de este itinerario: trayectos, esperas, costes y contratación.",
-    "prev-page": "Muestra las combinaciones anteriores.",
-    "next-page": "Muestra las siguientes combinaciones.",
+
     "select-offer":
       "Selecciona la oferta comercial y resalta en el grafo las opciones que vincula.",
     "edit-offer": "Modifica el precio conjunto, las condiciones o las opciones vinculadas.",
@@ -121,9 +124,9 @@ export const TIPS = {
       "Cancela y descarta los cambios del formulario, incluidas ubicaciones u opciones nuevas.",
     "dialog-submit":
       "Valida el formulario y guarda todo a la vez. Si hay errores, no se guarda y se enfoca el primero.",
-    graph:
-      "Grafo dirigido del viaje. Arrastra para desplazar o mover elementos; con las flechas y +/- se maneja con teclado.",
-    "graph-empty": "Aún no hay ubicaciones. Empieza añadiendo una ubicación o una conexión.",
+    "decision-accept": "Aplica la acción descrita en el diálogo.",
+    "decision-cancel": "Cierra la confirmación y mantiene los datos actuales.",
+    "tab-guide": "Consulta ejemplos para configurar, planificar y comparar tu viaje.",
     "storage-warning":
       "El navegador no permite guardar: exporta el viaje para no perder los datos.",
     "save-status": "Indica si los datos se guardan en este navegador.",
@@ -189,7 +192,11 @@ export const TIPS = {
       "Precio del billete. Si la unidad es por persona se multiplica por los viajeros. Es el precio individual de esta opción.",
     priceBasis:
       "Define si el importe es por persona o para todo el grupo. Cambia cómo se calcula el total.",
-    url: "Enlace de referencia a la oferta o reserva. Solo se abre desde la aplicación.",
+    url: "Enlace HTTP o HTTPS de la reserva. Se incluirá en el PDF.",
+    linkName: "Texto que identifica el enlace en pantalla y en el PDF.",
+    fareTerms: "Condición informativa de la tarifa. No modifica el coste calculado.",
+    clockMode:
+      "Convierte las horas de cada par de salida y llegada sin cambiar su duración ni los datos originales.",
     extraPrice: "Otros gastos de esta opción (traslados, tasas…). Se suman a su coste total.",
     boardingMargin: "Margen previo al embarque. Se exige antes de salir en este transporte.",
     minConnectionOption: "Tiempo mínimo entre trayectos de esta opción.",
@@ -300,8 +307,6 @@ export const TIPS = {
     bagUnknown: "Falta información de equipaje para confirmar que sea suficiente.",
     bagInsufficient:
       "El equipaje incluido no cubre lo necesario: habría que pagarlo aparte o no cabe.",
-    pagination:
-      "Paginación de los itinerarios; los botones se desactivan en la primera y la última página.",
     pillOfferOnly:
       "Esta opción no se puede contratar por separado: solo existe dentro de una oferta comercial.",
     pill: "Indicador informativo del estado del elemento.",

@@ -1,3 +1,4 @@
+import { RESERVATION } from "../../constants/itinerary.js";
 /** Fragmentos HTML reutilizables. */
 import * as M from "../../domain/index.js";
 import { esc, money, rangeLabel, safeUrl } from "../utils/format.js";
@@ -143,4 +144,13 @@ export function countrySelect(name, label, value, attrs = "required") {
   const [priority, rest] = M.GEO.groups;
   const control = `<select id="f-${name}" name="${name}" ${attrs}><option value="">Selecciona un país</option>${group(priority)}<hr>${group(rest)}</select>`;
   return fieldWrapper(name, label, control);
+}
+
+export function optionLinks(option) {
+  return [
+    offerLink(option.url, option.linkName || RESERVATION),
+    ...(option.links || []).map((l) => offerLink(l.url, l.label)),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

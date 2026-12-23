@@ -73,7 +73,7 @@ export const newTrip = () => ({
   /** Posiciones de cada tramo obligatorio (por índice), independientes de las del viaje completo. */
   legLayouts: {},
   /** Distribución visual: "auto", "horizontal", "vertical" o "circular". */
-  layoutMode: "auto",
+  layoutMode: "circular",
   filters: newFilters(),
   /** Itinerario elegido en el comparador: {id (ids de opción unidos por "|"), scope} o null. */
   itinerary: null,

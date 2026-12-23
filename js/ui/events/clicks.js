@@ -12,7 +12,7 @@ import { refreshTripDraft } from "../forms/trip.js";
 import { editHotel } from "../forms/hotel.js";
 import { state } from "../state/state.js";
 import * as M from "../../domain/index.js";
-import { renderResults } from "../views/comparison.js";
+import { selectResult } from "../views/comparison.js";
 /* Delegación de los botones generados por las vistas (atributo data-action). */
 export function bindClicks() {
   document.addEventListener("click", (event) => {
@@ -20,8 +20,7 @@ export function bindClicks() {
     if (!b) {
       const row = event.target.closest("[data-combo]");
       if (row && row.tagName === "TR") {
-        state.selectedCombination = row.dataset.combo;
-        renderResults();
+        selectResult(row.dataset.combo);
       }
       return;
     }
@@ -105,6 +104,7 @@ export function bindClicks() {
         state.trip.itinerary = { id: d.combo, scope };
         state.view = "itinerary";
         changed("Itinerario seleccionado.");
+        globalThis.scrollTo?.(0, 0);
         break;
       }
       case "add-option":
@@ -119,6 +119,8 @@ export function bindClicks() {
       case "delete-option":
         if (o) remove(s.options, o.id, "¿Eliminar esta opción y sus trayectos y hoteles?", [o.id]);
         break;
+      case "link-add":
+      case "link-remove":
       case "draft-add":
       case "draft-move":
       case "draft-remove":
@@ -180,16 +182,7 @@ export function bindClicks() {
         if (h) remove(o.hotels, h.id, "¿Eliminar este hotel?");
         break;
       case "show-combo":
-        state.selectedCombination = d.combo;
-        renderResults();
-        break;
-      case "prev-page":
-        state.page = Math.max(0, state.page - 1);
-        renderResults();
-        break;
-      case "next-page":
-        state.page++;
-        renderResults();
+        selectResult(d.combo);
         break;
     }
   });

@@ -1,3 +1,4 @@
+import { ask } from "../components/confirm.js";
 /** Acciones sobre el viaje: duplicar y eliminar. */
 import { MAX_OPTIONS_PER_CONNECTION } from "../../constants/limits.js";
 import { count } from "../utils/format.js";
@@ -10,7 +11,7 @@ import { changed } from "./store.js";
  * Elimina un elemento tras confirmarlo. Si borra opciones que forman parte de ofertas
  * comerciales, avisa y elimina también esas ofertas: nunca quedan referencias huérfanas.
  */
-export function remove(array, id, message, optionIds = []) {
+export async function remove(array, id, message, optionIds = []) {
   const offers = M.offersTouching(state.trip, optionIds),
     warning = offers.length
       ? "\n\n" +
@@ -21,7 +22,7 @@ export function remove(array, id, message, optionIds = []) {
         ) +
         " también; las demás opciones que incluía se conservan."
       : "";
-  if (confirm(message + warning)) {
+  if (await ask(message + warning, "Eliminar")) {
     const index = array.findIndex((x) => x.id === id);
     if (index >= 0) array.splice(index, 1);
     M.dropOffers(state.trip, optionIds);

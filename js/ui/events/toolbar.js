@@ -1,3 +1,5 @@
+import { iconButton } from "../components/icons.js";
+import { ask } from "../components/confirm.js";
 /** Pestañas, menú Archivo, barra del grafo, deshacer/rehacer y teclas globales. */
 import { $ } from "../utils/dom.js";
 import { connectionForm } from "../forms/connection.js";
@@ -16,11 +18,14 @@ function toggleMenu(open) {
 }
 
 /** Recalcula las posiciones del ámbito visible con el modo indicado; se puede deshacer. */
-function reorganize(mode) {
+async function reorganize(mode) {
   const layout = activeLayout();
   if (
     Object.values(layout).some((p) => p.manual) &&
-    !confirm("Se perderán las posiciones ajustadas a mano en este ámbito. ¿Reorganizar el grafo?")
+    !(await ask(
+      "Se perderán las posiciones ajustadas a mano en este ámbito. ¿Reorganizar el grafo?",
+      "Reorganizar",
+    ))
   ) {
     $("layout-mode").value = state.trip.layoutMode;
     return;
@@ -34,6 +39,14 @@ function reorganize(mode) {
 }
 
 export function bindToolbar() {
+  for (const [id, name] of Object.entries({
+    fit: "Centrar grafo",
+    arrange: "Reorganizar grafo",
+    undo: "Deshacer",
+    redo: "Rehacer",
+    fullscreen: "Pantalla completa",
+  }))
+    iconButton($(id), id === "fullscreen" ? "expand" : id, name);
   $("edit-trip").onclick = editTrip;
   // Con una ubicación seleccionada, es el origen predeterminado de la nueva conexión.
   $("add-location").onclick = () => editLocation();
@@ -52,14 +65,18 @@ export function bindToolbar() {
     const full = !document.body.classList.contains("graph-full");
     document.body.classList.toggle("graph-full", full);
     $("fullscreen").setAttribute("aria-pressed", String(full));
-    $("fullscreen").textContent = full ? "Salir de pantalla completa" : "Pantalla completa";
+    iconButton(
+      $("fullscreen"),
+      full ? "shrink" : "expand",
+      full ? "Salir de pantalla completa" : "Pantalla completa",
+    );
     fit();
   };
   $("arrange").onclick = () => reorganize(state.trip.layoutMode);
   $("layout-mode").onchange = (e) => reorganize(e.target.value);
   // El encuadre sigue a la ventana; las posiciones, manuales o no, no se tocan.
   globalThis.addEventListener?.("resize", () => fit());
-  for (const view of ["plan", "compare", "itinerary"])
+  for (const view of ["guide", "plan", "compare", "itinerary"])
     $("tab-" + view).onclick = () => {
       state.view = view;
       render();
@@ -68,7 +85,7 @@ export function bindToolbar() {
   $("file-menu-list").onclick = () => toggleMenu(false);
   bindCompareControls();
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
+    if ($("decision").open || e.key !== "Escape") return;
     toggleMenu(false);
     if (!$("dialog").open) closePanel();
   });

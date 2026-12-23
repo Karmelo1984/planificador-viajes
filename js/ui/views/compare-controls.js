@@ -62,6 +62,7 @@ export function renderControls() {
   const { trip, coverage } = state,
     f = trip.filters,
     el = $("compare-controls");
+  const expanded = el.querySelector?.("details")?.open;
   const scopes = {
     all: "Viaje completo",
     ...Object.fromEntries(coverage.legs.map((l, i) => [i, "Tramo " + (i + 1) + ": " + legName(l)])),
@@ -106,14 +107,16 @@ export function renderControls() {
     choice("scope", "Ámbito", f.scope, scopes, "ui.filterScope") +
     choice("sort", "Ordenar por", f.sort, SORTS, "ui.filterSort") +
     '<button type="button" class="button aux" id="reset-filters" data-tip="ui.resetFilters">Restablecer filtros</button></div>' +
-    '<details class="filter-box" open><summary>Equipaje requerido</summary><table class="bag-filter"><thead><tr><th></th><th>Por persona</th><th>Extra del grupo</th></tr></thead><tbody>' +
+    '<details class="filter-box" ' +
+    (expanded ? "open" : "") +
+    '><summary>Equipaje y restricciones del viaje</summary><div class="filter-columns"><div><h3>Equipaje requerido</h3><table class="bag-filter"><thead><tr><th></th><th>Por persona</th><th>Extra del grupo</th></tr></thead><tbody>' +
     bags +
-    "</tbody></table></details>" +
-    '<details class="filter-box"><summary>Restricciones del viaje</summary><div class="compare-row">' +
+    "</tbody></table></div>" +
+    '<div><h3>Restricciones del viaje</h3><div class="compare-row">' +
     input("maxBudget", "Presupuesto máximo", f.maxBudget, "ui.filterBudget") +
     input(
       "maxDuration",
-      "Duración máxima (horas)",
+      "Duración máxima (h)",
       f.maxDuration === null ? "" : +(f.maxDuration / 60).toFixed(2),
       "ui.filterDuration",
       'step="any"',
@@ -127,7 +130,7 @@ export function renderControls() {
     ) +
     input(
       "minConnection",
-      "Tiempo mínimo entre conexiones (min)",
+      "Conexión mínima (min)",
       f.minConnection,
       "ui.filterConnection",
       'max="1440"',
@@ -167,7 +170,7 @@ export function renderControls() {
       },
       "ui.filterBaggage",
     ) +
-    "</div></details>";
+    "</div></div></div></details>";
 }
 
 const num = (v) => (v === "" || Number.isNaN(Number(v)) || Number(v) < 0 ? null : Number(v));

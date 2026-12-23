@@ -1,4 +1,6 @@
+import { NAME_LIMIT } from "../../../constants/limits.js";
 /** Editor de opción: HTML y cálculos en vivo. */
+import { FARE_FIELDS } from "../../../constants/itinerary.js";
 import * as M from "../../../domain/index.js";
 import { $ } from "../../utils/dom.js";
 import { state } from "../../state/state.js";
@@ -589,6 +591,41 @@ function modalityMarkup() {
   );
 }
 
+function conditionsMarkup(d) {
+  const fields = Object.entries(FARE_FIELDS).map(([k, label]) =>
+    textArea("term-" + k, label, d.terms[k]),
+  );
+  return (
+    '<fieldset class="price-conditions"><legend>Condiciones de la tarifa</legend>' +
+    grid(...fields) +
+    textArea("notes", "Notas de la opción", d.metadata.notes) +
+    '</fieldset><fieldset class="price-conditions"><legend>Enlaces guardados</legend>' +
+    d.links
+      .map(
+        (link, i) =>
+          '<div class="link-row">' +
+          field(
+            "linkLabel-" + i,
+            "Nombre del enlace",
+            link.label,
+            "text",
+            'required maxlength="' + NAME_LIMIT + '" placeholder="Ver oferta"',
+          ) +
+          field(
+            i ? "linkUrl-" + i : "url",
+            "Dirección web",
+            link.url,
+            "url",
+            'required maxlength="' + M.MAX_URL_LENGTH + '" placeholder="https://…"',
+          ) +
+          action("Eliminar", "link-remove", { index: i }, "delete") +
+          "</div>",
+      )
+      .join("") +
+    button("+ Añadir enlace", "link-add") +
+    "</fieldset>"
+  );
+}
 function optionPriceMarkup() {
   const m = state.optionDraft.metadata;
   return (
@@ -606,19 +643,8 @@ function optionPriceMarkup() {
       'required min="0" max="1440" step="1"',
     ) +
     "</div>" +
-    (state.optionDraft.entries.length > 1 || m.url || !state.optionDraft.entries[0].raw.url
-      ? field(
-          "url",
-          state.optionDraft.entries.length > 1 ? "URL de la reserva conjunta" : "URL de la reserva",
-          m.url,
-          "url",
-          'maxlength="' + M.MAX_URL_LENGTH + '"',
-        )
-      : "") +
-    (state.optionDraft.entries.length > 1 || m.notes || !state.optionDraft.entries[0].raw.notes
-      ? textArea("notes", "Notas y condiciones", m.notes)
-      : "") +
     "</fieldset>" +
+    conditionsMarkup(state.optionDraft) +
     '<div class="option-cost-total"><div><span>Total del grupo</span><strong id="option-cost-total">—</strong></div><div><span>Media por persona</span><strong id="option-cost-average">—</strong></div></div>'
   );
 }

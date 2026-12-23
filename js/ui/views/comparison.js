@@ -5,7 +5,15 @@ import { state } from "../state/state.js";
 import { count, date, duration, esc, money, place, time } from "../utils/format.js";
 import { renderControls } from "./compare-controls.js";
 import { legName } from "./route.js";
-import { costs, empty, offerLink, pill, status, summaryCard } from "../components/html.js";
+import {
+  costs,
+  empty,
+  optionLinks,
+  offerLink,
+  pill,
+  status,
+  summaryCard,
+} from "../components/html.js";
 
 const routeText = (r) =>
   r.choices
@@ -94,9 +102,6 @@ export function renderResults() {
     $("combination-detail").hidden = true;
     return;
   }
-  const pageSize = 15,
-    pages = Math.ceil(results.length / pageSize);
-  state.page = Math.min(state.page, pages - 1);
   if (!results.some((r) => r.id === state.selectedCombination))
     state.selectedCombination = results[0].id;
   let html =
@@ -106,7 +111,7 @@ export function renderResults() {
         "». Los costes marcados como condicionales dependen de completar una oferta posterior y no son costes confirmados.</p>"
       : "") +
     '<div class="table-scroll"><table><thead><tr><th>Combinación</th><th>Fechas</th><th>Trayectos / duración</th><th>Equipaje</th><th>Coste total</th></tr></thead><tbody>';
-  for (const r of results.slice(state.page * pageSize, (state.page + 1) * pageSize)) {
+  for (const r of results) {
     const badges = Object.entries(BADGES)
       .filter(([k]) => best[k] === r.id)
       .map(([, [label, tone]]) => pill(label, tone))
@@ -149,20 +154,7 @@ export function renderResults() {
         : esc(money(r.total / state.trip.travelers)) + " / persona de media") +
       "</div></td></tr>";
   }
-  html +=
-    '</tbody></table></div><div class="pagination"><span class="subtle">' +
-    (state.page * pageSize + 1) +
-    "–" +
-    Math.min((state.page + 1) * pageSize, results.length) +
-    " de " +
-    results.length +
-    " · " +
-    state.comparison.potential +
-    ' combinaciones posibles</span><div class="actions" data-tip="ui.pagination"><button class="button aux compact-button" data-action="prev-page" ' +
-    (state.page === 0 ? "disabled" : "") +
-    '>Anterior</button><button class="button aux compact-button" data-action="next-page" ' +
-    (state.page === pages - 1 ? "disabled" : "") +
-    ">Siguiente</button></div></div>";
+  html += "</tbody></table></div>";
   $("comparison").innerHTML = html;
   showDetail(results.find((r) => r.id === state.selectedCombination));
 }
@@ -202,6 +194,16 @@ function commercialSummary(r) {
   );
 }
 
+export function selectResult(id) {
+  const result = state.comparison.results.find((r) => r.id === id);
+  if (!result) return;
+  state.selectedCombination = id;
+  const table = $("comparison");
+  if (!table.querySelectorAll) return renderResults();
+  table.querySelector("tr.selected")?.classList.remove("selected");
+  table.querySelector(`tr[data-combo="${CSS.escape(id)}"]`)?.classList.add("selected");
+  showDetail(result);
+}
 function showDetail(r) {
   const el = $("combination-detail");
   if (!r) {
@@ -209,6 +211,7 @@ function showDetail(r) {
     return;
   }
   el.hidden = false;
+  el.scrollTop = 0;
   el.innerHTML =
     '<div class="panel-header"><div><h2>Detalle del viaje seleccionado</h2><p>' +
     esc(routeText(r)) +
@@ -242,7 +245,7 @@ function showDetail(r) {
           " — " +
           esc(time(c.last.arrive)) +
           "</div>" +
-          offerLink(c.option.url, "Oferta conjunta") +
+          optionLinks(c.option) +
           "<ul>" +
           c.option.segments
             .map(

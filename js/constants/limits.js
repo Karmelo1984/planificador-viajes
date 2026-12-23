@@ -1,3 +1,4 @@
+export const NAME_LIMIT = 150;
 /** Límites de tamaño y de búsqueda. */
 export const MAX_COMBINATIONS = 20000;
 

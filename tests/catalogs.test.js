@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { execSync } from "node:child_process";
+import path from "node:path";
 import * as M from "../js/domain/index.js";
 import { TIPS } from "../js/constants/tooltips.js";
 import { fill, message, VALIDATION } from "../js/constants/messages.js";
@@ -54,12 +54,13 @@ test("los nombres de campo se normalizan sin prefijos de trayecto, escala o lado
 });
 
 const read = (file) => fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const sources = execSync("git ls-files -co --exclude-standard js", {
-  cwd: new URL("..", import.meta.url),
-  encoding: "utf8",
-})
-  .split("\n")
-  .filter((f) => f.endsWith(".js") && !f.startsWith("js/constants/tooltips"));
+const sources = fs
+  .readdirSync(new URL("../js/", import.meta.url), { recursive: true })
+  .map((file) => "js/" + file.split(path.sep).join("/"))
+  .filter(
+    (f) =>
+      f.endsWith(".js") && !f.startsWith("js/vendor/") && !f.startsWith("js/constants/tooltips"),
+  );
 
 test("todo botón con acción, id de la página y campo con nombre tiene tooltip", () => {
   const code = [...sources.map(read), read("index.html")].join("\n");
@@ -73,7 +74,7 @@ test("todo botón con acción, id de la página y campo con nombre tiene tooltip
   ))
     if (
       !TIPS.ids[id] &&
-      !/^(trip-|import-file|plan-view|compare-view|itinerary-view|compare-controls|file-menu-list|stage|comparison|summary|combination-detail|panel|coverage|message|dialog|graph-|list-|tooltip|dialog-)/.test(
+      !/^(trip-|guide-view|decision-text|graph$|import-file|plan-view|compare-view|itinerary-view|compare-controls|file-menu-list|stage|comparison|summary|combination-detail|panel|coverage|message|dialog|graph-|list-|tooltip|dialog-)/.test(
         id,
       )
     )
@@ -102,4 +103,11 @@ test("los campos de texto y número llevan un ejemplo acorde, y las fechas no", 
   assert.match(field("t0-basePrice", "Importe", "", "number"), /placeholder="Ej\.: 120,00"/);
   assert.match(textArea("notes", "Notas"), /placeholder="Ej\./);
   assert.doesNotMatch(field("depart", "Salida", "", "date"), /placeholder/);
+});
+
+test("el fondo del grafo carece de ayuda emergente y las tarjetas conservan la suya", () => {
+  assert.equal(tipKey({ id: "graph" }), null);
+  assert.equal(tipKey({ id: "graph-empty" }), null);
+  for (const tip of ["graph.node", "graph.edge", "graph.edgeEmpty"])
+    assert.equal(tipKey({ tip }), tip);
 });

@@ -182,7 +182,7 @@ export function bindDialog() {
     }
     if (name === "checkin" || name === "checkout") hotelBounds();
   });
-  $("dialog-form").onsubmit = (e) => {
+  $("dialog-form").onsubmit = async (e) => {
     e.preventDefault();
     try {
       state.dialogAttempted = true;
@@ -205,7 +205,7 @@ export function bindDialog() {
         }
         throw Error(invalidSummary(verdict.count));
       }
-      if (state.modalSave && state.modalSave(new FormData(e.target)) !== false) {
+      if (state.modalSave && (await state.modalSave(new FormData(e.target))) !== false) {
         closeDialog();
         changed("Cambios guardados.");
       }

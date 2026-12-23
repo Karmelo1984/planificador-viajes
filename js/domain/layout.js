@@ -427,11 +427,11 @@ export function layoutCandidates(nodes, edges, ctx = {}) {
 }
 
 /**
- * Posición (esquina superior izquierda) de cada nodo según `ctx.mode` (por defecto, automática).
+ * Posición (esquina superior izquierda) de cada nodo según `ctx.mode` (por defecto, circular).
  * `nodes` son {id, width, height} y `edges` {from, to, width, height}: medidas reales de las tarjetas.
  */
 export function autoLayout(nodes, edges, ctx = {}) {
-  const mode = ctx.mode ?? "auto";
+  const mode = ctx.mode ?? "circular";
   if (!nodes.length) return {};
   if (mode !== "auto") {
     const full = withDefaults(ctx);

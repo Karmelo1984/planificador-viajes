@@ -7,7 +7,6 @@ import { step } from "./history.js";
 import * as M from "../../domain/index.js";
 
 export function resetSelection() {
-  state.page = 0;
   state.selectedCombination = null;
 }
 

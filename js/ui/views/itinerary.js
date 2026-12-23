@@ -1,123 +1,35 @@
-/** Itinerario: vista cronológica del resultado elegido en el comparador. */
-import * as M from "../../domain/index.js";
+import { CLOCKS } from "../../constants/itinerary.js";
 import { $ } from "../utils/dom.js";
 import { state } from "../state/state.js";
-import { count, date, duration, esc, money, place } from "../utils/format.js";
-import { costs, empty, offerLink, pill, summaryCard } from "../components/html.js";
-import { legName } from "./route.js";
+import { esc } from "../utils/format.js";
+import { empty, offerLink, summaryCard, options } from "../components/html.js";
+import { itineraryModel } from "../itinerary/model.js";
+import { notify } from "../components/notify.js";
 
-const hour = (d) => (d && d.length > 10 ? d.slice(11, 16) : "—");
-
-function bagLines(seg) {
-  return Object.entries(M.BAGS)
-    .map(([k, label]) => {
-      const b = seg.bags[k],
-        n = b?.included;
-      return (
-        esc(label) +
-        ": " +
-        (n === null || n === undefined
-          ? "sin confirmar"
-          : n === 0
-            ? "no incluido" + (b.added ? ", ampliable" : "")
-            : n + " incluido(s) por persona")
-      );
-    })
-    .join(" · ");
+const endpoint = (name, at, location) =>
+  `<div class="when"><span class="subtle">${name} · ${esc(at.day)}</span><div><strong>${esc(at.hour)}</strong> <span class="subtle">${esc(at.zone)}</span></div>${esc(location)}</div>`;
+const note = (text) =>
+  text ? `<aside class="journey-note"><b>Notas</b><div>${esc(text)}</div></aside>` : "";
+function service(s) {
+  return `${s.wait ? `<li class="wait">Conexión · ${esc(s.wait)}</li>` : ""}<li class="leg-segment">
+${endpoint("Salida", s.out, s.from)}
+<div class="journey-line"><strong>${esc(s.name)}</strong>${esc(s.duration)}</div>
+${endpoint("Llegada", s.into, s.to)}
+<div class="fare"><span class="subtle">Grupo</span><strong>${esc(s.price)}</strong></div>
+${s.stops.length ? `<p>Escalas · ${esc(s.stops.join(" / "))}</p>` : ""}
+<div class="bag-overview"><b>Equipaje por viajero</b><div>${s.bags.map(([k, v]) => `<div><b>${esc(k)}</b><br>${esc(v)}</div>`).join("")}</div></div></li>`;
 }
-
-/** Los trayectos flexibles muestran el horario estimado calculado para este itinerario. */
-function segment(seg) {
-  const cost = M.segmentCost(seg, state.trip.travelers, state.trip.currency),
-    minutes = M.segmentDuration(seg),
-    stops = M.layovers(seg);
-  return (
-    '<li class="leg-segment"><div class="when"><strong>' +
-    esc(hour(seg.depart)) +
-    '</strong><span class="subtle">' +
-    esc(date(seg.depart)) +
-    '</span></div><div class="what"><strong>' +
-    esc(M.MODES[seg.mode]) +
-    (seg.company ? " · " + esc(seg.company) : "") +
-    "</strong><div>" +
-    esc(place(seg.origin, seg.originStation)) +
-    " → " +
-    esc(place(seg.destination, seg.destinationStation)) +
-    '</div><div class="subtle">Llegada ' +
-    esc(hour(seg.arrive)) +
-    " (" +
-    esc(date(seg.arrive)) +
-    ") · " +
-    esc(duration(minutes)) +
-    " · " +
-    esc(money(cost.total)) +
-    (stops.length ? " · escalas: " + esc(stops.join(", ")) : "") +
-    '</div><div class="subtle">' +
-    bagLines(seg) +
-    "</div>" +
-    offerLink(seg.url, "Enlace de referencia") +
-    "</div></li>"
-  );
+function stage(c) {
+  return `<article class="leg-card"><h3><span class="leg-index">${c.index}</span>${esc(c.name)}</h3><div class="subtle">${esc(c.subtitle)}</div>
+<ul>${c.services.map(service).join("")}</ul>
+${c.extras ? `<p>${esc(c.extras)}</p>` : ""}
+${c.hotels.map((h) => `<p class="stay"><b>Alojamiento</b> · ${esc(h)}</p>`).join("")}
+<div class="journey-info">${note(c.notes)}<div><b>Condiciones de la tarifa</b><dl>${c.terms.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl></div></div>
+${c.links.length ? `<div class="saved-links"><b>Enlaces guardados</b>${c.links.map((l) => offerLink(l.url, l.label)).join("")}</div>` : ""}</article>
+${c.wait ? `<div class="wait ${c.warning ? "risk" : ""}">${esc(c.wait)}</div>` : ""}`;
 }
-
-function legCard(r, c, i) {
-  const t = r.transfers[i - 1],
-    link = r.commercial.breakdown[i];
-  return (
-    (t
-      ? '<div class="wait">' +
-        pill(
-          t.mandatory
-            ? t.nights === null
-              ? "Estancia sin determinar en " + c.origin.city
-              : count(t.nights, "noche", "noches") + " en " + c.origin.city
-            : "Transbordo en " + c.origin.name + (t.wait === null ? "" : ": " + duration(t.wait)),
-        ) +
-        "</div>"
-      : "") +
-    '<article class="leg-card"><h3>' +
-    esc(c.origin.name) +
-    " → " +
-    esc(c.target.name) +
-    '</h3><div class="subtle">' +
-    esc(c.option.name) +
-    (c.estimated
-      ? " · horario estimado"
-      : c.timeUnverified
-        ? " · horario pendiente"
-        : " · horario confirmado") +
-    (link.mode === "offer" ? " · dentro de una oferta" : "") +
-    "</div><ul>" +
-    c.option.segments
-      .map((seg, i, all) =>
-        segment({
-          ...seg,
-          depart: i ? seg.depart : c.first.depart,
-          arrive: i < all.length - 1 ? seg.arrive : c.last.arrive,
-        }),
-      )
-      .join("") +
-    "</ul>" +
-    M.allHotels(c.option)
-      .map(
-        (h) =>
-          '<p class="subtle">Alojamiento · ' +
-          esc(h.name) +
-          " · " +
-          esc(date(h.checkin)) +
-          " – " +
-          esc(date(h.checkout)) +
-          " · " +
-          esc(money(M.hotelCost(h, state.trip.currency))) +
-          "</p>",
-      )
-      .join("") +
-    offerLink(c.option.url, "Oferta conjunta") +
-    "</article>"
-  );
-}
-
 export function renderItinerary() {
+  $("itinerary-view").onclick = null;
   const el = $("itinerary-view"),
     sel = state.itinerary,
     selected = state.trip.itinerary;
@@ -136,35 +48,37 @@ export function renderItinerary() {
       '<button type="button" class="button aux" data-action="go-compare">Ir al comparador</button>';
     return;
   }
-  const r = sel.combination,
-    first = r.choices[0].first,
-    last = r.choices.at(-1).last,
-    span = M.spanMinutes(first, last),
-    moving = r.choices.reduce(
-      (sum, c) => (sum === null || c.travelOnly === null ? null : sum + c.travelOnly),
-      0,
-    ),
-    travelers = state.trip.travelers;
-  el.innerHTML =
-    '<div class="itinerary-head"><div><h2>' +
-    esc(sel.partial ? "Itinerario parcial: " + legName(r.legs[0]) : "Itinerario completo") +
-    "</h2>" +
-    (sel.partial
-      ? '<p class="notice">Itinerario parcial: cubre un solo tramo y sus costes de oferta posteriores son condicionales.</p>'
-      : "") +
-    '</div><button type="button" class="button aux" data-action="go-compare">Cambiar alternativa</button></div>' +
-    '<div class="summary-grid">' +
-    summaryCard(
-      "Coste total del grupo",
-      r.total === null ? costs(r) : money(r.total),
-      r.total === null ? "Precio incompleto" : count(travelers, "viajero", "viajeros"),
-    ) +
-    summaryCard("Coste por persona", r.total === null ? "—" : money(r.total / travelers), "Media") +
-    summaryCard("Duración total", duration(span), "De la primera salida a la última llegada") +
-    summaryCard("Tiempo en transporte", duration(moving), "Sin esperas ni estancias") +
-    summaryCard("Transbordos", String(M.transferCount(r)), "Incluye escalas") +
-    "</div>" +
-    '<div class="timeline">' +
-    r.choices.map((c, i) => legCard(r, c, i)).join("") +
-    "</div>";
+  const m = itineraryModel(state.trip, sel, state.clockMode);
+  el.innerHTML = `<div class="itinerary-head"><div><h2>${m.partial ? "Itinerario parcial" : "Itinerario completo"}</h2><p class="subtle">${esc(m.route)} · ${esc(m.clock)}</p></div>
+<div class="actions"><button type="button" class="button aux" data-action="go-compare">Cambiar alternativa</button><button type="button" class="button create" data-action="export-pdf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg> Exportar PDF</button></div></div>
+${m.partial ? '<p class="notice">Solo se muestra el tramo elegido. Los precios condicionales dependen de completar la oferta.</p>' : ""}
+<div class="itinerary-layout"><div class="summary-grid">
+<div class="summary-card duration-summary"><div class="metric-label">Duración total</div><div class="metric">${esc(m.span)}</div>
+${m.endpoints.map(([label, where, time]) => `<div class="trip-end"><b>${label}</b> ${esc(where)}<br>${esc(time)}</div>`).join("")}
+<select aria-label="Referencia horaria" name="clockMode">${options(CLOCKS, state.clockMode)}</select></div>
+${summaryCard("Coste total del grupo", m.total, m.travelers)}
+${summaryCard("Coste por persona", m.per, "Media")}
+${summaryCard("Tiempo en transporte", m.moving, m.estimated ? "Incluye estimaciones" : "Sin esperas ni estancias")}
+${summaryCard("Transbordos", String(m.transfers), "Incluye escalas")}</div>
+<div class="timeline">${note(m.notes)}${m.stages.map(stage).join("")}</div></div>`;
+  el.onchange = (e) => {
+    if (e.target.name === "clockMode") {
+      state.clockMode = e.target.value;
+      renderItinerary();
+      el.querySelector('[name="clockMode"]').focus({ preventScroll: true });
+    }
+  };
+  el.onclick = async (e) => {
+    const button = e.target.closest('[data-action="export-pdf"]');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try {
+      const { download } = await import("../itinerary/pdf.js");
+      await download(m);
+    } catch (error) {
+      notify("No se pudo generar el PDF. " + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
 }

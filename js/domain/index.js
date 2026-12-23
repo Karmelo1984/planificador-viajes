@@ -52,6 +52,7 @@ export {
   utcMillis,
   addDays,
   nights,
+  gapMinutes,
   spanMinutes,
   segmentDuration,
   formatDay,
